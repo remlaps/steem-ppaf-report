@@ -11,6 +11,10 @@
     var running = false;
     var PRESETS = [1, 4, 8, 12];
 
+    var rows = [];          // every row the engine has produced, in arrival order
+    var sortKey = 'rank';   // active sort column (matches th[data-sort])
+    var sortDir = 1;        // 1 = ascending, -1 = descending
+
     function $(id) { return document.getElementById(id); }
 
     function esc(s) {
@@ -31,6 +35,110 @@
     function fmtNum(n) {
         if (n == null || !isFinite(n)) return '—';
         return Math.round(n).toLocaleString();
+    }
+
+    /* ---- Sorting ---------------------------------------------------------
+     * Every column is sortable. Rules:
+     *   - numeric columns start descending (biggest first), text/rank ascending;
+     *   - empty values (rendered as an em dash) always sort last, in both directions;
+     *   - ties fall back to the engine's payout rank so the order stays stable.
+     */
+    var NUMERIC_SORTS = {
+        payoutTotal: true,
+        payoutAuthor: true,
+        payoutBeneficiaries: true,
+        activeFeeds: true,
+        pricePerFeedTotal: true,
+        pricePerFeedAuthor: true
+    };
+
+    function numOrNull(v) {
+        return (typeof v === 'number' && isFinite(v)) ? v : null;
+    }
+
+    // The value a row exposes to one sort column (null = "sort me last").
+    function sortValue(row, key) {
+        if (!row) return null;
+        switch (key) {
+            case 'rank': return numOrNull(row.rank);
+            case 'post': return String(row.title == null ? '' : row.title).toLowerCase();
+            case 'payoutTotal':
+            case 'payoutAuthor':
+            case 'payoutBeneficiaries':
+            case 'activeFeeds':
+            case 'pricePerFeedTotal':
+            case 'pricePerFeedAuthor':
+                return numOrNull(row[key]);
+            default: return null;
+        }
+    }
+
+    // Direction a column takes the first time it's clicked.
+    function defaultSortDir(key) {
+        return NUMERIC_SORTS[key] ? -1 : 1;
+    }
+
+    function rankOrder(a, b) {
+        var ar = numOrNull(a && a.rank);
+        var br = numOrNull(b && b.rank);
+        if (ar == null && br == null) return 0;
+        if (ar == null) return 1;
+        if (br == null) return -1;
+        return ar - br;
+    }
+
+    function compareRows(a, b, key, dir) {
+        var av = sortValue(a, key);
+        var bv = sortValue(b, key);
+        var aEmpty = av == null || av === '';
+        var bEmpty = bv == null || bv === '';
+        if (aEmpty || bEmpty) {
+            if (aEmpty && bEmpty) return rankOrder(a, b);
+            return aEmpty ? 1 : -1;
+        }
+        if (av < bv) return -dir;
+        if (av > bv) return dir;
+        return rankOrder(a, b);
+    }
+
+    // Sorted copy of `list` — the caller's array is never mutated.
+    function sortRows(list, key, dir) {
+        var d = dir < 0 ? -1 : 1;
+        return list.slice().sort(function (a, b) { return compareRows(a, b, key, d); });
+    }
+
+    // Reflect the active sort in the header (arrow glyph + aria-sort).
+    function updateSortHeaders() {
+        var heads = document.querySelectorAll('#results-table thead th[data-sort]');
+        Array.prototype.forEach.call(heads, function (th) {
+            var active = th.getAttribute('data-sort') === sortKey;
+            var ind = th.querySelector('.sort-ind');
+            th.setAttribute('aria-sort', active ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+            if (ind) ind.textContent = active ? (sortDir > 0 ? '▲' : '▼') : '↕';
+        });
+    }
+
+    // Click a header: reverse if it's already the active column, else switch to it.
+    function setSort(key) {
+        if (!key) return;
+        if (key === sortKey) {
+            sortDir = -sortDir;
+        } else {
+            sortKey = key;
+            sortDir = defaultSortDir(key);
+        }
+        updateSortHeaders();
+        renderRows();
+    }
+
+    // Re-render the body in the current sort order. Rows arrive progressively, so
+    // this runs again after every appended row (at most a couple of dozen times).
+    function renderRows() {
+        if (!els.tbody) return;
+        var ordered = sortRows(rows, sortKey, sortDir);
+        var html = '';
+        for (var i = 0; i < ordered.length; i++) html += rowHtml(ordered[i]);
+        els.tbody.innerHTML = html;
     }
 
     // Which window is currently chosen (preset button or custom input), in hours.
@@ -89,9 +197,11 @@
 
     function appendRow(row) {
         if (!row) return;
+        rows.push(row);
         els.empty.style.display = 'none';
         els.table.style.display = '';
-        els.tbody.insertAdjacentHTML('beforeend', rowHtml(row));
+        if (els.hint) els.hint.style.display = '';
+        renderRows();
     }
 
     function phaseLabel(phase) {
@@ -113,8 +223,10 @@
         }
         running = true;
         els.run.disabled = true;
+        rows = [];
         els.tbody.innerHTML = '';
         els.table.style.display = 'none';
+        if (els.hint) els.hint.style.display = 'none';
         els.empty.style.display = 'none';
         if (els.phase) els.phase.textContent = '';
         setProgress(0, 'Starting…');
@@ -156,6 +268,7 @@
         els.tbody = $('results-body');
         els.table = $('results-table');
         els.empty = $('results-empty');
+        els.hint = $('sort-hint');
         els.activityDays = (window.SteemReport && window.SteemReport.ACTIVITY_DAYS) || 60;
 
         document.querySelectorAll('.tf-btn').forEach(function (btn) {
@@ -177,9 +290,28 @@
 
         els.run.addEventListener('click', start);
 
+        // Column headers: click (or Enter/Space) sorts, clicking again reverses.
+        Array.prototype.forEach.call(
+            document.querySelectorAll('#results-table thead th[data-sort]'),
+            function (th) {
+                var key = th.getAttribute('data-sort');
+                th.addEventListener('click', function () { setSort(key); });
+                th.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+                        e.preventDefault();
+                        setSort(key);
+                    }
+                });
+            }
+        );
+        updateSortHeaders();
+
         var first = document.querySelector('.tf-btn[data-hours="1"]');
         if (first) first.classList.add('active');
     }
+
+    // Exposed for the node-side checks in scripts/validate.js.
+    window.SteemApp = { _test: { sortRows: sortRows, sortValue: sortValue, defaultSortDir: defaultSortDir } };
 
     document.addEventListener('DOMContentLoaded', init);
 })();

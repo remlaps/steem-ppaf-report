@@ -112,6 +112,13 @@ body {
     border: 1px dashed var(--border);
     border-radius: 14px;
 }
+.sort-hint {
+    margin: 0 0 0.55rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+.sort-hint code { color: var(--accent-2); }
+
 .results-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .results-table th, .results-table td {
     padding: 0.6rem 0.7rem;
@@ -131,6 +138,34 @@ body {
     z-index: 1;
 }
 .th-sub { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.85; }
+
+/* ---- Sortable headers ---- */
+.results-table thead th.sortable {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.results-table thead th.sortable:hover { color: var(--text); }
+.results-table thead th.sortable:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    color: var(--text);
+}
+.results-table thead th[aria-sort="ascending"],
+.results-table thead th[aria-sort="descending"] { color: var(--text); }
+.sort-ind {
+    display: inline-block;
+    width: 0.9em;
+    margin-left: 0.2rem;
+    font-size: 0.72rem;
+    line-height: 1;
+    opacity: 0.4;
+}
+.results-table thead th[aria-sort="ascending"] .sort-ind,
+.results-table thead th[aria-sort="descending"] .sort-ind {
+    color: var(--accent);
+    opacity: 1;
+}
 .results-table td.num, .results-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .results-table tbody tr:hover { background: rgba(74,163,255,0.06); }
 .col-rank { width: 2.4rem; color: var(--muted); }

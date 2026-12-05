@@ -15,6 +15,11 @@ Steem blockchain for that window and lists the biggest payouts with these column
 | **Price / feed (total)** | total payout ÷ active feeds. |
 | **Price / feed (author)** | author payout ÷ active feeds. |
 
+Every column is sortable: click a header (or focus it and press <kbd>Enter</kbd>) to sort,
+click it again to reverse. Numeric columns start with the largest value first, and cells
+that have no value (`—`, e.g. price per feed when a post has no active feeds) always sort
+last. Rows stream in as they are computed and stay in the chosen order.
+
 ## How "active feeds" is defined
 
 **Active feeds** for a post = the size of the filtered union of:
@@ -55,7 +60,7 @@ so the columns never depend on the ambiguous `total_payout_value` field.
 | `style.css` | Styling |
 | `steem.js` | JSON-RPC client with retry/backoff + a concurrency pool |
 | `report.js` | The report engine (block scan → ranking → active-feed computation) |
-| `app.js` | UI wiring (time-frame controls, progress, results table) |
+| `app.js` | UI wiring (time-frame controls, progress, sortable results table) |
 | `docs/ARCHITECTURE.md` | Deeper notes on the metric and API choices |
 | `scripts/validate.js` | Node check of the pure helpers + live connectivity/scan smoke test (`node scripts/validate.js`) |
 | `scripts/e2e.js` | Node end-to-end smoke run of the engine on a small live window (`HOURS=0.1 TOPN=2 node scripts/e2e.js`) |
