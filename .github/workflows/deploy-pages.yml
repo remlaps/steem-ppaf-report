@@ -1,0 +1,63 @@
+# Deploy the steem-payout-report static site to GitHub Pages.
+#
+#   master          -> https://remlaps.github.io/steem-payout-report/          (production)
+#   <other branch>  -> https://remlaps.github.io/steem-payout-report/<branch>/  (preview)
+#
+# One-time setup (repo -> Settings -> Pages):
+#   Source = "Deploy from a branch", Branch = "gh-pages", Folder = "/ (root)"
+#   Run the master deploy at least once BEFORE switching, so the root is populated.
+
+name: Deploy Pages
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Stage site files
+        run: |
+          mkdir -p _site
+          rsync -a \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '.gitignore' \
+            --exclude '.clinerules' \
+            --exclude 'README.md' \
+            --exclude 'docs' \
+            --exclude 'scripts' \
+            ./ _site/
+
+      - name: Deploy master to site root
+        if: github.ref_name == 'master'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./_site
+          publish_branch: gh-pages
+          keep_files: true
+
+      - name: Deploy branch to preview subfolder
+        if: github.ref_name != 'master'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./_site
+          publish_branch: gh-pages
+          destination_dir: ${{ github.ref_name }}
+          keep_files: true

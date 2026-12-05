@@ -1,0 +1,18 @@
+# steem-payout-report - Cline Rules
+
+## Version control
+
+- **Never commit directly to `master`.** All work must happen on a feature branch.
+  Before making any commit:
+  1. Confirm the current branch is NOT `master` (`git symbolic-ref --short HEAD`).
+  2. If on `master`, create and switch to a new branch first (`git checkout -b <branch-name>`).
+  3. Only stage and commit on the non-master branch.
+
+- **Push the feature branch** when the work is ready. The git account owner opens the PR on GitHub and merges it; Cline does not create or merge PRs.
+
+- Prefer small, focused commits with clear conventional-commit style messages
+  (e.g. `feat:`, `fix:`, `chore:`, `docs:`).
+
+- When making git commits, do the following:
+  1. If changes in the update are cumulative or supersede one another, only describe the cumulative result.
+  2. Include an entry that it was committed by Cline, on behalf of the git account owner.

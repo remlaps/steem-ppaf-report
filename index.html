@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Steem Payout Report — price per active feed</title>
+    <meta name="description" content="Top Steem posts by payout for a chosen time window, ranked with price per active feed.">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="site-header">
+        <h1>Steem Payout Report</h1>
+        <p class="tagline">Top posts that paid out in a time window, ranked by <strong>price per active feed</strong>.</p>
+    </header>
+
+    <section class="controls" aria-label="Report controls">
+        <div class="window-row">
+            <span class="control-label">Time frame</span>
+            <div class="tf-buttons" role="group" aria-label="Time frame presets">
+                <button class="tf-btn" type="button" data-hours="1">1 hour</button>
+                <button class="tf-btn" type="button" data-hours="4">4 hours</button>
+                <button class="tf-btn" type="button" data-hours="8">8 hours</button>
+                <button class="tf-btn" type="button" data-hours="12">12 hours</button>
+            </div>
+            <label class="custom-label">
+                or custom
+                <input id="custom-hours" type="number" min="0.1" step="0.1" placeholder="hours" aria-label="Custom time frame in hours">
+                <span class="unit">hrs</span>
+            </label>
+            <button id="run-btn" class="run-btn" type="button">Run report</button>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="progress-head">
+                <span id="progress-phase" class="progress-phase"></span>
+                <span id="progress-status" class="progress-status"></span>
+            </div>
+            <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        </div>
+    </section>
+
+    <section class="results" aria-label="Results">
+        <div id="results-empty" class="results-empty">
+            Choose a time frame and press <em>Run report</em>.
+        </div>
+        <table id="results-table" class="results-table" style="display:none">
+            <thead>
+                <tr>
+                    <th class="col-rank">#</th>
+                    <th class="col-post">Post</th>
+                    <th class="num" title="All reward ops for the post: author + beneficiaries + curators (converted to SBD ≈ USD).">Payout<br><span class="th-sub">total</span></th>
+                    <th class="num" title="Author's net payout (author_reward), SBD ≈ USD.">Payout<br><span class="th-sub">author</span></th>
+                    <th class="num" title="Sum of comment_benefactor_reward ops, SBD ≈ USD.">Payout<br><span class="th-sub">beneficiaries</span></th>
+                    <th class="num" title="Unique accounts (rep &gt; 35, active in last 60 days) among the post's author followers, community subscribers and followers of its resteemers. Reply payouts use the thread's top-level post.">Active<br><span class="th-sub">feeds</span></th>
+                    <th class="num" title="Total payout ÷ active feeds.">Price / feed<br><span class="th-sub">total</span></th>
+                    <th class="num" title="Author payout ÷ active feeds.">Price / feed<br><span class="th-sub">author</span></th>
+                </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+        </table>
+    </section>
+
+    <footer class="site-footer">
+        <details>
+            <summary>How these numbers are computed</summary>
+            <ul>
+                <li><strong>Posts that paid out</strong> — in the chosen window, found by scanning every block's virtual operations for <code>author_reward</code>, <code>comment_benefactor_reward</code> and <code>curation_reward</code>.</li>
+                <li><strong>Payout (total)</strong> = author + beneficiaries + curators, converted to SBD (≈&nbsp;USD) with the on-chain feed price and VESTS ratio.</li>
+                <li><strong>Active feeds</strong> — the unique count, filtered to reputation&nbsp;&gt;&nbsp;35 and active within the last 60 days, of the union of: the author's followers, the post's community subscribers, and the followers of every account that resteemed the post. For a <em>reply</em> payout, this audience is taken from the thread's <em>top-level</em> post.</li>
+                <li><strong>Price per feed</strong> = payout ÷ active feeds.</li>
+                <li><em>Known limits:</em> "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); a community's subscriber list is capped (~250) by the node's bridge API, so large communities are sampled (marked&nbsp;*); and a very heavily-resteemed post may have a truncated resteemer list.</li>
+            </ul>
+        </details>
+        <p class="disclaimer">Data straight from the Steem blockchain via <code>api.steemit.com</code>. SBD values approximate USD. Not financial advice.</p>
+    </footer>
+
+    <script src="steem.js"></script>
+    <script src="report.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
