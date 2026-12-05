@@ -1,4 +1,4 @@
-/* Node validation for steem-payout-report.
+/* Node validation for steem-ppaf-report.
  *
  * Loads steem.js + report.js (with a `window` shim), then:
  *   1. checks the pure conversion/reputation helpers, and

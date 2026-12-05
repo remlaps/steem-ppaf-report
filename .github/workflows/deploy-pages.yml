@@ -1,7 +1,7 @@
-# Deploy the steem-payout-report static site to GitHub Pages.
+# Deploy the steem-ppaf-report static site to GitHub Pages.
 #
-#   master          -> https://remlaps.github.io/steem-payout-report/          (production)
-#   <other branch>  -> https://remlaps.github.io/steem-payout-report/<branch>/  (preview)
+#   master          -> https://remlaps.github.io/steem-ppaf-report/          (production)
+#   <other branch>  -> https://remlaps.github.io/steem-ppaf-report/<branch>/  (preview)
 #
 # One-time setup (repo -> Settings -> Pages):
 #   Source = "Deploy from a branch", Branch = "gh-pages", Folder = "/ (root)"
