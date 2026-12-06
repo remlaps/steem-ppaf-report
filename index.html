@@ -6,6 +6,7 @@
     <title>Steem Payouts per Active Feed</title>
     <meta name="description" content="Steem payouts per active feed: top posts about to pay out (11+ hours before cashout), ranked by price per active feed.">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="vaas/vaas.css">
 </head>
 <body>
     <header class="site-header">
@@ -64,6 +65,11 @@
             <tbody id="results-body"></tbody>
         </table>
     </section>
+
+    <section class="vaas-band" aria-label="Visibility as a Service">
+        <div id="vaas"></div>
+    </section>
+
     <footer class="site-footer">
         <details>
             <summary>How these numbers are computed</summary>
@@ -81,5 +87,22 @@
     <script src="steem.js"></script>
     <script src="report.js"></script>
     <script src="app.js"></script>
+    <script src="vaas/vaas.js"></script>
+    <script>
+        if (window.VAAS) {
+            VAAS.init({
+                position: 'inline',
+                theme: {
+                    bg: '#161b22',
+                    text: '#e6edf3',
+                    muted: '#8b98a9',
+                    accent: '#4aa3ff',
+                    cardBg: 'rgba(28, 35, 48, 0.6)',
+                    border: '#2a3444',
+                    radius: '12px'
+                }
+            }).mount('#vaas');
+        }
+    </script>
 </body>
 </html>

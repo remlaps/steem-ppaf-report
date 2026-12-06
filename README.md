@@ -73,9 +73,18 @@ author        = author gross − beneficiaries
 | `steem.js` | JSON-RPC client with retry/backoff + a concurrency pool |
 | `report.js` | The report engine (pre-payout block scan → cashout filter → ranking → active feeds) |
 | `app.js` | UI wiring (payout-window controls, progress, sortable results table) |
+| `vaas/vaas.js`, `vaas/vaas.css` | Vendored [VAAS](https://github.com/remlaps/vaas) "Visibility as a Service" widget (MIT) - a self-contained ad ticker that rotates @null beneficiary posts and promo transfers. |
 | `docs/ARCHITECTURE.md` | Deeper notes on the metric and API choices |
 | `scripts/validate.js` | Node check of the pure helpers + sorting + a live pre-payout scan smoke test (`node scripts/validate.js`) |
 | `scripts/e2e.js` | Node end-to-end smoke run of the engine on a live window (`HOURS=1 TOPN=1 node scripts/e2e.js`) |
+
+## Ad widget (VAAS)
+
+The page embeds the [VAAS](https://github.com/remlaps/vaas) drop-in widget (`vaas/vaas.js` +
+`vaas/vaas.css`, MIT). It polls the chain independently and rotates an ad ticker every ~90 s
+between @null-beneficiary posts and promo transfers to `null`. It is themed to match this
+page through the `theme` object passed to `VAAS.init()`, and mounts into the inline
+`.vaas-band` container above the footer (`position: 'inline'`).
 
 ## Known limitations
 
