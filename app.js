@@ -182,10 +182,13 @@
             feedNote += ' NOTE: the public node only exposes ' + fmtNum(row.communityListed) + ' of the community subscribers' + (row.communityTotal != null ? ' (' + fmtNum(row.communityTotal) + ' total)' : '') + ', so the subscriber component is capped.';
         }
 
+        // Replies show the thread's root title in the title column.
+        var titleText = row.isReply ? ('Reply to: ' + (row.rootTitle || '(untitled)')) : row.title;
+
         return '<tr>' +
             '<td class="col-rank">' + row.rank + '</td>' +
             '<td class="col-post">' +
-                '<a class="post-title" href="' + esc(row.url) + '" target="_blank" rel="noopener">' + esc(row.title) + '</a>' +
+                '<a class="post-title" href="' + esc(row.url) + '" target="_blank" rel="noopener">' + esc(titleText) + '</a>' +
                 '<div class="post-meta">by <a href="https://steemit.com/@' + esc(row.author) + '" target="_blank" rel="noopener">@' + esc(row.author) + '</a>' +
                 (badges ? ' ' + badges : '') + '</div>' +
             '</td>' +

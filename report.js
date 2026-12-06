@@ -364,6 +364,7 @@
             isReply: isReply,
             rootAuthor: rootContent.author,
             rootPermlink: rootContent.permlink,
+            rootTitle: rootContent.title || '',
             community: feedsInfo.community,
             communityTotal: feedsInfo.communityTotal,
             communityListed: feedsInfo.communityListed,
