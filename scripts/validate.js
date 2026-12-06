@@ -1,10 +1,12 @@
 /* Node validation for steem-ppaf-report.
  *
  * Loads steem.js + report.js + app.js (with `window`/`document` shims), then:
- *   1. checks the pure conversion/reputation helpers,
- *   2. checks the result-table sorting logic and that every header in index.html
+ *   1. checks the pure parse / reputation / activity helpers,
+ *   2. checks the pending-payout + beneficiary math,
+ *   3. checks the result-table sorting logic and that every header in index.html
  *      is wired to a real sort key, and
- *   3. runs a small LIVE connectivity + block-scan check against api.steemit.com.
+ *   4. runs a small LIVE check: scan a slice of a pre-payout block range for
+ *      `comment` ops and confirm get_content exposes cashout_time + pending payout.
  *
  * Run:  node scripts/validate.js
  */
@@ -41,6 +43,7 @@ assert.ok(global.SteemApp && typeof global.SteemApp._test.sortRows === 'function
 const R = global.SteemRPC;
 const T = global.SteemReport._test;
 const S = global.SteemApp._test;
+const LEAD_HOURS = global.SteemReport.PAYOUT_LEAD_HOURS;
 
 (async function main() {
     // (1) Pure helpers ------------------------------------------------------
@@ -49,13 +52,31 @@ const S = global.SteemApp._test;
     assert.strictEqual(T.parseAsset(null).amount, 0);
     console.log('ok  parseAsset');
 
-    // repFromRaw: 658616203447207 -> ~77.4 (matches follow_api scale)
     const rep = T.repFromRaw('658616203447207');
     assert.ok(rep > 76 && rep < 79, 'repFromRaw ~77, got ' + rep);
     assert.strictEqual(T.repFromRaw('0'), 25);
     console.log('ok  repFromRaw  (658616203447207 -> ' + rep.toFixed(2) + ')');
 
-    // (1b) Result-table sorting (pure logic from app.js) --------------------
+    // (1b) Pending payout + beneficiary split -------------------------------
+    assert.strictEqual(LEAD_HOURS, 11, 'report leads payout by 11 hours');
+    assert.strictEqual(T.beneficiaryShare({ beneficiaries: [{ account: 'a', weight: 1500 }, { account: 'b', weight: 1000 }] }), 0.25);
+    assert.strictEqual(T.beneficiaryShare({}), 0);
+    assert.strictEqual(T.beneficiaryShare({ beneficiaries: [{ weight: 20000 }] }), 1, 'weights clamp at 100%');
+
+    T.conv.curationShare = 0.5; // Steem: percent_curation_rewards = 5000
+    const split = T.pendingPayout({
+        pending_payout_value: '10.000 SBD',
+        beneficiaries: [{ account: 'a', weight: 1500 }, { account: 'b', weight: 1000 }]
+    });
+    assert.strictEqual(split.total, 10);
+    assert.strictEqual(split.curators, 5);
+    assert.ok(Math.abs(split.beneficiaries - 1.25) < 1e-9, 'beneficiaries = 25% of the 5.0 author gross');
+    assert.ok(Math.abs(split.author - 3.75) < 1e-9, 'author net = 75% of the 5.0 author gross');
+    assert.ok(Math.abs(split.total - (split.author + split.beneficiaries + split.curators)) < 1e-9,
+        'total = author + beneficiaries + curators');
+    assert.strictEqual(T.pendingPayout({}).total, 0, 'empty content -> 0');
+    console.log('ok  pendingPayout  (10 total -> 5 curators, 1.25 beneficiaries, 3.75 author at a 50% curation share)');
+    // (1c) Result-table sorting (pure logic from app.js) --------------------
     const sample = [
         { rank: 1, title: 'Beta', payoutTotal: 10, payoutAuthor: 5, payoutBeneficiaries: 0, activeFeeds: 100, pricePerFeedTotal: 0.1, pricePerFeedAuthor: 0.05 },
         { rank: 2, title: 'alpha', payoutTotal: 30, payoutAuthor: 1, payoutBeneficiaries: 2, activeFeeds: 0, pricePerFeedTotal: null, pricePerFeedAuthor: null },
@@ -70,7 +91,7 @@ const S = global.SteemApp._test;
     assert.deepStrictEqual(ranks(S.sortRows(sample, 'payoutBeneficiaries', -1)), [2, 3, 1]);
     assert.deepStrictEqual(ranks(S.sortRows(sample, 'activeFeeds', 1)), [2, 3, 1]);
 
-    // A missing price/feed (feeds = 0 -> "—") sorts last in BOTH directions.
+    // A missing price/feed (feeds = 0 -> the em dash) sorts last in BOTH directions.
     assert.deepStrictEqual(ranks(S.sortRows(sample, 'pricePerFeedTotal', -1)), [3, 1, 2]);
     assert.deepStrictEqual(ranks(S.sortRows(sample, 'pricePerFeedTotal', 1)), [1, 3, 2]);
 
@@ -87,7 +108,7 @@ const S = global.SteemApp._test;
     assert.strictEqual(S.defaultSortDir('post'), 1);
     console.log('ok  sortRows  (8 columns, empty values last, input not mutated)');
 
-    // (1c) index.html wiring: every sortable header maps to a real sort key --
+    // (1d) index.html wiring: every sortable header maps to a real sort key --
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const keys = (html.match(/data-sort="([^"]+)"/g) || []).map(function (m) { return m.slice(11, -1); });
     assert.strictEqual(keys.length, 8, 'expected 8 sortable columns, found ' + keys.length);
@@ -103,49 +124,46 @@ const S = global.SteemApp._test;
     });
     console.log('ok  sortable headers  (' + keys.join(', ') + ')');
 
-    // (2) Live connectivity + conversion factors ---------------------------
+    // (2) LIVE: chain context + pre-payout discovery ------------------------
     const dgp = await R.call('condenser_api.get_dynamic_global_properties', []);
-    const price = await R.call('condenser_api.get_current_median_history_price', []);
-    T.conv.sbdPerSteem = parseFloat(price.base) / parseFloat(price.quote);
-    T.conv.steemPerVest = parseFloat(dgp.total_vesting_fund_steem) / parseFloat(dgp.total_vesting_shares);
     T.conv.nowMs = Date.parse(dgp.time + 'Z');
-    console.log('ok  live DGP + price  (head ' + dgp.head_block_number +
-        ', sbdPerSteem ' + T.conv.sbdPerSteem.toFixed(5) +
-        ', steemPerVest ' + T.conv.steemPerVest.toFixed(7) + ')');
+    const head = parseInt(dgp.head_block_number, 10);
+    console.log('ok  live DGP  (head ' + head + ', ' + dgp.time + ')');
 
-    // rewardToSbd against a real author_reward shape (was ~5.01 SBD on-chain).
-    const sbd = T.rewardToSbd({ sbd_payout: '0.000 SBD', steem_payout: '24.098 STEEM', vesting_payout: '38723.621303 VESTS' });
-    assert.ok(sbd > 4.5 && sbd < 5.6, 'rewardToSbd ~5.0, got ' + sbd);
-    console.log('ok  rewardToSbd  (sample author_reward -> ' + sbd.toFixed(3) + ' SBD)');
-
-    // curationToSbd smoke (1997.404417 VESTS is a small curation reward)
-    const cur = T.curationToSbd({ reward: '1997.404417 VESTS' });
-    assert.ok(cur >= 0 && cur < 1, 'curationToSbd sane, got ' + cur);
-    console.log('ok  curationToSbd (' + cur.toFixed(5) + ' SBD)');
-
-    // isActive: a fresh account should be active, a far-past timestamp should not.
     assert.strictEqual(T.isActive({ last_vote_time: dgp.time }), true, 'recent activity = active');
     assert.strictEqual(T.isActive({ last_vote_time: '2000-01-01T00:00:00' }), false, 'old activity = inactive');
     console.log('ok  isActive');
 
-    // (3) Live block scan: confirm payout ops are discoverable -------------
-    const head = parseInt(dgp.head_block_number, 10);
-    let authorRewards = 0, curationRewards = 0, scanned = 0;
+    // The payout window starts LEAD_HOURS from now, so its posts were created a week before.
+    const HOUR = 3600000, WEEK = 7 * 86400000;
+    const createdAt = T.conv.nowMs + LEAD_HOURS * HOUR - WEEK;
+    const startBlock = head - Math.round((T.conv.nowMs - createdAt) / 3000);
+
+    let comments = 0, samplePost = null;
     const blocks = [];
-    for (let b = head - 150; b <= head; b++) blocks.push(b);
+    for (let b = startBlock; b < startBlock + 600; b++) blocks.push(b);
     await R.mapLimit(blocks, 10, async function (bn) {
-        const ops = await R.call('condenser_api.get_ops_in_block', [bn, true], { allowNull: true });
-        scanned++;
+        const ops = await R.call('condenser_api.get_ops_in_block', [bn, false], { allowNull: true });
         if (!ops) return;
         for (const o of ops) {
-            if (o && o.op && o.op[0] === 'author_reward') authorRewards++;
-            else if (o && o.op && o.op[0] === 'curation_reward') curationRewards++;
+            if (o && o.op && o.op[0] === 'comment' && o.op[1] && o.op[1].author) {
+                comments++;
+                if (!samplePost) samplePost = o.op[1];
+            }
         }
     });
-    assert.ok(scanned === blocks.length, 'scanned all blocks');
-    console.log('ok  live block scan  (' + blocks.length + ' blocks: ' +
-        authorRewards + ' author_reward, ' + curationRewards + ' curation_reward)' +
-        (authorRewards + curationRewards > 0 ? '' : '  [note: no payouts in this particular window]'));
+    console.log('ok  live pre-payout scan  (' + blocks.length + ' blocks near ' + startBlock + ': ' + comments + ' comment ops)');
+
+    if (samplePost) {
+        const c = await R.call('condenser_api.get_content', [samplePost.author, samplePost.permlink], { allowNull: true });
+        assert.ok(c && c.author, 'get_content returned a post');
+        assert.ok(typeof c.cashout_time === 'string' && c.cashout_time.length >= 19, 'cashout_time present');
+        assert.ok(/(SBD|STEEM|VESTS)$/.test(c.pending_payout_value || ''), 'pending_payout_value present');
+        const untilH = (Date.parse(c.cashout_time + 'Z') - T.conv.nowMs) / HOUR;
+        console.log('ok  live get_content  (@' + c.author + '/' + c.permlink + ' cashout in ' + untilH.toFixed(1) + 'h, pending ' + c.pending_payout_value + ')');
+    } else {
+        console.log('ok  live get_content  (skipped: no comment in the sampled slice)');
+    }
 
     console.log('\nALL CHECKS PASSED');
 })().catch(function (e) {

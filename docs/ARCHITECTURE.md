@@ -6,48 +6,57 @@ public-API behaviours that were verified against `https://api.steemit.com`.
 ## Pipeline
 
 ```
- window (hours)
-      │
-      ▼
- block range  =  [head − ceil(hours·3600/3), head]        (Steem block time = 3s)
-      │
-      ▼
- for each block: condenser_api.get_ops_in_block(block, virtual=true)
-      └─ collect  author_reward | comment_benefactor_reward | curation_reward
-      │
-      ▼
- rank posts by grand-total payout  =  author + beneficiaries + curators (SBD)
-      │
-      ▼
- get_content() for the leaders → title, url, category, reblogged_by, depth,
-                                 root_author / root_permlink
-      │
-      ▼
+ window (hours, N)
+      |
+      v
+ payout window = [now + 11h, now + 11h + N]         (posts about to pay out)
+      |
+      v
+ creation range = payout window - 7 days            (Steem cashout = created + 7d)
+      |
+      v
+ for each block in range: condenser_api.get_ops_in_block(block, false)
+      +- collect  comment  (top-level posts and replies)
+      |
+      v
+ get_content(author, permlink) for every candidate
+      +- keep only   cashout_time in payout window   (absorbs block-time drift)
+      +- rank by pending total payout
+      |
+      v
  for each top-N post:
-     feed root = the post itself if depth 0, else its thread's top-level post
-     active feeds = |filter( followers(author)  ∪  subscribers(community)
-                              ∪  followers(each resteemer) )|
-     price/feed = payout ÷ active feeds
+    feed root = the post itself if depth 0, else its thread's top-level post
+    active feeds = |filter( followers(author)  U  subscribers(community)
+                             U  followers(each resteemer) )|
+    price/feed = payout / active feeds
 ```
 
-## Payout columns come from reward ops (not `total_payout_value`)
+## Payout columns are pending estimates
 
-The three payout columns are derived from the virtual operations and converted to
-SBD using:
+Posts have not paid out yet, so the columns come from the node's pending values
+(`get_content` -> `set_pending_payout`):
 
-- `sbdPerSteem = base / quote` from `condenser_api.get_current_median_history_price`
-  (base is the SBD leg, quote the STEEM leg), and
-- `steemPerVest = total_vesting_fund_steem / total_vesting_shares` from dynamic
-  global properties.
+```
+total         = pending_payout_value            (author gross + curators)
+curators      = total * curation share         (curator_payout_value reads 0 until cashout; ~50%)
+author gross  = total - curators
+beneficiaries = author gross * (sum of beneficiary weights / 10000)
+author        = author gross - beneficiaries    (author's net)
+```
 
-Author/benefactor reward ops carry `{sbd_payout, steem_payout, vesting_payout}`;
-curation ops carry `{reward: "N VESTS"}`. Converting all of them avoids relying on
-`total_payout_value`, whose semantics are ambiguous. (Sanity check: for a real post,
-`author_reward` converted this way matched its `total_payout_value` to the third
-decimal.)
+Beneficiary weights are integers in 1/100 of a percent, so 1500 = 15%. This keeps the
+"total = author + beneficiaries + curators" identity that the post-payout version had,
+and it does not need a price/vests conversion because `pending_payout_value` already
+comes back denominated in SBD.
 
-`author_reward` is the author's **net** payout after beneficiary shares are removed,
-so `total = author + beneficiaries + curators` is additive without double counting.
+## Cashout timing
+
+- `STEEM_CASHOUT_WINDOW_SECONDS` = 7 days: a comment's `cashout_time` starts at
+  `created + 7 days`.
+- `STEEM_UPVOTE_LOCKOUT_SECONDS` = 12 hours: a vote in the final 12 hours can move
+  `cashout_time` forward, so the report scans the creation window and then filters on the
+  authoritative `cashout_time` returned by `get_content`. Posts that get extended past the
+  window are out of scope by design (see the README limitations).
 
 ## Active feeds
 
@@ -64,15 +73,15 @@ both **reputation > 35** and **active within 60 days**.
 
 Reputation and activity are finalised via batched `condenser_api.get_accounts`
 (500 per call). Display reputation is computed from the raw integer with
-`rep = max(0, (log10(|raw|) − 9)·9 + 25)`. "Active" means any of `last_vote_time`,
+`rep = max(0, (log10(|raw|) - 9) * 9 + 25)`. "Active" means any of `last_vote_time`,
 `last_post`, `last_root_post`, `last_account_update` falls within 60 days.
 
 ## Verified public-API behaviours (and limits)
 
 | Capability | Method | Notes |
 |-----------|--------|-------|
-| Paid-out posts | `condenser_api.get_ops_in_block(block, true)` | `author_reward` etc. present as virtual ops. |
-| Post metadata | `condenser_api.get_content` | has `category`, `reblogged_by`, `depth`, `root_author`/`root_permlink`. |
+| Posts by creation time | `condenser_api.get_ops_in_block(block, false)` | `comment` ops are regular (non-virtual) operations. |
+| Pending payout + cashout | `condenser_api.get_content` | returns `cashout_time`, `created`, `pending_payout_value`, `curator_payout_value`, `beneficiaries`, `reblogged_by`, `depth`, `root_author`/`root_permlink`. |
 | Followers (+rep) | `follow_api.get_followers` | paginates to 1000/page over the full list. |
 | Community info | `bridge.get_community` | returns `subscribers` count. |
 | Community subs | `bridge.list_subscribers(community)` | **accepts only the community name; capped at ~250, no pagination.** |

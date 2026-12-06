@@ -1,19 +1,22 @@
 # Steem Payout Report — Price per Active Feed
 
-A static GitHub Pages site that reports the **top 20 Steem posts that paid out** in a
-chosen time window, ranked and annotated with **price per active feed**.
+A static GitHub Pages site that reports the **top 20 Steem posts that are about to pay
+out**, ranked and annotated with **price per active feed**.
 
-Pick a window (1 / 4 / 8 / 12 hours, or a custom number of hours); the page scans the
-Steem blockchain for that window and lists the biggest payouts with these columns:
+Pick a payout window (1 / 2 / 4 / 8 / 12 hours, or a custom number of hours); the page
+scans the Steem blockchain for the posts whose cashout falls in that window and lists the
+biggest ones. The window is measured **before payout**: it stretches from **11 hours before
+payout to 11 + N hours before payout**, so you see the payouts that are coming up rather
+than the ones that already happened.
 
 | Column | Meaning |
 |--------|---------|
-| **Payout (total)** | All reward ops the post generated — author + beneficiaries + curators — in SBD (≈ USD). |
-| **Payout (author)** | The author's net payout (`author_reward`). |
-| **Payout (beneficiaries)** | Sum of `comment_benefactor_reward` ops. |
+| **Payout (total, est.)** | Estimated total payout at cashout — author gross + curators — from `pending_payout_value` (SBD ≈ USD). |
+| **Payout (author, est.)** | Author's estimated net payout at cashout: author gross minus beneficiary shares. |
+| **Payout (beneficiaries, est.)** | Estimated beneficiary payout, derived from the post's beneficiary weights. |
 | **Active feeds** | Unique accounts (see definition below). |
-| **Price / feed (total)** | total payout ÷ active feeds. |
-| **Price / feed (author)** | author payout ÷ active feeds. |
+| **Price / feed (total)** | estimated total payout ÷ active feeds. |
+| **Price / feed (author)** | estimated author payout ÷ active feeds. |
 
 Every column is sortable: click a header (or focus it and press <kbd>Enter</kbd>) to sort,
 click it again to reverse. Numeric columns start with the largest value first, and cells
@@ -39,18 +42,27 @@ stay the reply's own amounts.
 
 ## How the numbers are produced (pipeline)
 
-1. **Window → blocks.** Steem blocks are 3 s, so a window maps to a block range.
-2. **Scan virtual ops.** Every block in range is scanned for `author_reward`,
-   `comment_benefactor_reward`, and `curation_reward`.
-3. **Rank & fetch.** Posts are ranked by grand-total payout; `get_content` is pulled for
-   the leaders to get title / URL / community / resteemers.
+1. **Payout window → creation window.** Steem cashes a post out ~7 days after creation,
+   so posts paying out between `now + 11h` and `now + 11h + N` were created about one
+   week earlier.
+2. **Scan comment ops.** Every block in that creation range is scanned with
+   `get_ops_in_block(block, false)` for `comment` operations (top-level posts and replies).
+3. **Filter by cashout & rank.** `get_content` is pulled for each candidate; a post is
+   kept only if its `cashout_time` lands inside the payout window. Posts are ranked by
+   the pending total payout.
 4. **Active feeds.** For each top post, the three feed sets are enumerated
    (`follow_api.get_followers`, `bridge.list_subscribers`), de-duplicated, and resolved
    via batched `condenser_api.get_accounts` to apply the reputation and activity filters.
 
-All payout values are converted to SBD using the on-chain feed
-(`get_current_median_history_price`) and the VESTS ratio from dynamic global properties —
-so the columns never depend on the ambiguous `total_payout_value` field.
+Payout columns are estimated from on-chain pending values:
+
+```
+total         = pending_payout_value            (author gross + curators)
+curators      = total * curation share         (curator_payout_value reads 0 until cashout; ~50%)
+author gross  = total − curators
+beneficiaries = author gross × (sum of beneficiary weights / 10000)
+author        = author gross − beneficiaries
+```
 
 ## Files
 
@@ -59,14 +71,19 @@ so the columns never depend on the ambiguous `total_payout_value` field.
 | `index.html` | The page |
 | `style.css` | Styling |
 | `steem.js` | JSON-RPC client with retry/backoff + a concurrency pool |
-| `report.js` | The report engine (block scan → ranking → active-feed computation) |
-| `app.js` | UI wiring (time-frame controls, progress, sortable results table) |
+| `report.js` | The report engine (pre-payout block scan → cashout filter → ranking → active feeds) |
+| `app.js` | UI wiring (payout-window controls, progress, sortable results table) |
 | `docs/ARCHITECTURE.md` | Deeper notes on the metric and API choices |
-| `scripts/validate.js` | Node check of the pure helpers + live connectivity/scan smoke test (`node scripts/validate.js`) |
-| `scripts/e2e.js` | Node end-to-end smoke run of the engine on a small live window (`HOURS=0.1 TOPN=2 node scripts/e2e.js`) |
+| `scripts/validate.js` | Node check of the pure helpers + sorting + a live pre-payout scan smoke test (`node scripts/validate.js`) |
+| `scripts/e2e.js` | Node end-to-end smoke run of the engine on a live window (`HOURS=1 TOPN=1 node scripts/e2e.js`) |
 
 ## Known limitations
 
+- **Payouts are estimates.** `pending_payout_value` is priced at the current feed and can
+  move with votes or price right up until cashout.
+- **Late-vote cashout drift.** A vote in the final 12 hours can push `cashout_time` out, so a
+  heavily-voted post can slide out of (or into) the window. The report filters on the
+  `cashout_time` it sees at scan time and does not widen its block scan to chase those posts.
 - **"Active" is a shortcut.** It uses account `last_vote_time` / `last_post` /
   `last_root_post` / `last_account_update` timestamps, not a full history scan, so an
   account whose only recent action was a transfer is treated as inactive. This keeps the

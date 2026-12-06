@@ -4,27 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Steem Payout Report — price per active feed</title>
-    <meta name="description" content="Top Steem posts by payout for a chosen time window, ranked with price per active feed.">
+    <meta name="description" content="Top Steem posts about to pay out (11+ hours before cashout), ranked with price per active feed.">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header class="site-header">
         <h1>Steem Payout Report</h1>
-        <p class="tagline">Top posts that paid out in a time window, ranked by <strong>price per active feed</strong>.</p>
+        <p class="tagline">Top posts <strong>about to pay out</strong> (11 hours or more before cashout), ranked by <strong>price per active feed</strong>.</p>
     </header>
 
     <section class="controls" aria-label="Report controls">
         <div class="window-row">
-            <span class="control-label">Time frame</span>
-            <div class="tf-buttons" role="group" aria-label="Time frame presets">
-                <button class="tf-btn" type="button" data-hours="1">1 hour</button>
-                <button class="tf-btn" type="button" data-hours="4">4 hours</button>
-                <button class="tf-btn" type="button" data-hours="8">8 hours</button>
-                <button class="tf-btn" type="button" data-hours="12">12 hours</button>
+            <span class="control-label">Payout window</span>
+            <div class="tf-buttons" role="group" aria-label="Payout window presets">
+                <button class="tf-btn" type="button" data-hours="1">1 hr</button>
+                <button class="tf-btn" type="button" data-hours="2">2 hr</button>
+                <button class="tf-btn" type="button" data-hours="4">4 hr</button>
+                <button class="tf-btn" type="button" data-hours="8">8 hr</button>
+                <button class="tf-btn" type="button" data-hours="12">12 hr</button>
             </div>
             <label class="custom-label">
                 or custom
-                <input id="custom-hours" type="number" min="0.1" step="0.1" placeholder="hours" aria-label="Custom time frame in hours">
+                <input id="custom-hours" type="number" min="0.1" step="0.1" placeholder="hours" aria-label="Custom payout window in hours">
                 <span class="unit">hrs</span>
             </label>
             <button id="run-btn" class="run-btn" type="button">Run report</button>
@@ -41,7 +42,7 @@
 
     <section class="results" aria-label="Results">
         <div id="results-empty" class="results-empty">
-            Choose a time frame and press <em>Run report</em>.
+            Choose a payout window and press <em>Run report</em>.
         </div>
         <p id="sort-hint" class="sort-hint" style="display:none">
             Click a column header to sort &mdash; click again to reverse. Numeric columns start
@@ -50,32 +51,31 @@
         <table id="results-table" class="results-table" style="display:none">
             <thead>
                 <tr>
-                    <th class="col-rank sortable" scope="col" data-sort="rank" aria-sort="ascending" tabindex="0" title="Sort by payout rank (payout total, highest first).">#<span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="col-rank sortable" scope="col" data-sort="rank" aria-sort="ascending" tabindex="0" title="Sort by rank (estimated payout, highest first).">#<span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="col-post sortable" scope="col" data-sort="post" aria-sort="none" tabindex="0" title="Sort by post title.">Post<span class="sort-ind" aria-hidden="true"></span></th>
-                    <th class="num sortable" scope="col" data-sort="payoutTotal" aria-sort="none" tabindex="0" title="Sort by total payout. All reward ops for the post: author + beneficiaries + curators (converted to SBD ≈ USD).">Payout<br><span class="th-sub">total</span><span class="sort-ind" aria-hidden="true"></span></th>
-                    <th class="num sortable" scope="col" data-sort="payoutAuthor" aria-sort="none" tabindex="0" title="Sort by author payout. Author's net payout (author_reward), SBD ≈ USD.">Payout<br><span class="th-sub">author</span><span class="sort-ind" aria-hidden="true"></span></th>
-                    <th class="num sortable" scope="col" data-sort="payoutBeneficiaries" aria-sort="none" tabindex="0" title="Sort by beneficiary payout. Sum of comment_benefactor_reward ops, SBD ≈ USD.">Payout<br><span class="th-sub">beneficiaries</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="payoutTotal" aria-sort="none" tabindex="0" title="Sort by estimated total payout. pending_payout_value: author gross + curators, in SBD ≈ USD.">Payout<br><span class="th-sub">total (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="payoutAuthor" aria-sort="none" tabindex="0" title="Sort by estimated author payout: author gross minus beneficiary shares, SBD ≈ USD.">Payout<br><span class="th-sub">author (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="payoutBeneficiaries" aria-sort="none" tabindex="0" title="Sort by estimated beneficiary payout, derived from the post's beneficiary weights.">Payout<br><span class="th-sub">beneficiaries (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="num sortable" scope="col" data-sort="activeFeeds" aria-sort="none" tabindex="0" title="Sort by active feeds. Unique accounts (rep &gt; 35, active in last 60 days) among the post's author followers, community subscribers and followers of its resteemers. Reply payouts use the thread's top-level post.">Active<br><span class="th-sub">feeds</span><span class="sort-ind" aria-hidden="true"></span></th>
-                    <th class="num sortable" scope="col" data-sort="pricePerFeedTotal" aria-sort="none" tabindex="0" title="Sort by total price per feed. Total payout ÷ active feeds.">Price / feed<br><span class="th-sub">total</span><span class="sort-ind" aria-hidden="true"></span></th>
-                    <th class="num sortable" scope="col" data-sort="pricePerFeedAuthor" aria-sort="none" tabindex="0" title="Sort by author price per feed. Author payout ÷ active feeds.">Price / feed<br><span class="th-sub">author</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="pricePerFeedTotal" aria-sort="none" tabindex="0" title="Sort by total price per feed. Estimated total payout ÷ active feeds.">Price / feed<br><span class="th-sub">total</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="pricePerFeedAuthor" aria-sort="none" tabindex="0" title="Sort by author price per feed. Estimated author payout ÷ active feeds.">Price / feed<br><span class="th-sub">author</span><span class="sort-ind" aria-hidden="true"></span></th>
                 </tr>
             </thead>
             <tbody id="results-body"></tbody>
         </table>
     </section>
-
     <footer class="site-footer">
         <details>
             <summary>How these numbers are computed</summary>
             <ul>
-                <li><strong>Posts that paid out</strong> — in the chosen window, found by scanning every block's virtual operations for <code>author_reward</code>, <code>comment_benefactor_reward</code> and <code>curation_reward</code>.</li>
-                <li><strong>Payout (total)</strong> = author + beneficiaries + curators, converted to SBD (≈&nbsp;USD) with the on-chain feed price and VESTS ratio.</li>
+                <li><strong>Posts about to pay out</strong> — the report looks one week back (posts cash out ~7 days after creation) and keeps only posts whose <code>cashout_time</code> falls between <strong>11 hours</strong> and <strong>11 + N hours</strong> from now, where N is the selected window.</li>
+                <li><strong>Payout (est.)</strong> — <code>total</code> is <code>pending_payout_value</code>, <code>curators</code> is the chain curation share of the total (<code>curator_payout_value</code> reads 0 until cashout), <code>beneficiaries</code> is the author's gross times the beneficiary weight share, and <code>author</code> is the author's net (gross minus beneficiaries). All in SBD (≈&nbsp;USD) at the current feed price.</li>
                 <li><strong>Active feeds</strong> — the unique count, filtered to reputation&nbsp;&gt;&nbsp;35 and active within the last 60 days, of the union of: the author's followers, the post's community subscribers, and the followers of every account that resteemed the post. For a <em>reply</em> payout, this audience is taken from the thread's <em>top-level</em> post.</li>
-                <li><strong>Price per feed</strong> = payout ÷ active feeds.</li>
-                <li><em>Known limits:</em> "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); a community's subscriber list is capped (~250) by the node's bridge API, so large communities are sampled (marked&nbsp;*); and a very heavily-resteemed post may have a truncated resteemer list.</li>
+                <li><strong>Price per feed</strong> = estimated payout ÷ active feeds.</li>
+                <li><em>Known limits:</em> pending payouts are <em>estimates</em> that move with votes and price until cashout; a vote in the final 12 hours can shift a post's <code>cashout_time</code>; "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); a community's subscriber list is capped (~250) by the node's bridge API, so large communities are sampled (marked&nbsp;*); and a very heavily-resteemed post may have a truncated resteemer list.</li>
             </ul>
         </details>
-        <p class="disclaimer">Data straight from the Steem blockchain via <code>api.steemit.com</code>. SBD values approximate USD. Not financial advice.</p>
+        <p class="disclaimer">Data straight from the Steem blockchain via <code>api.steemit.com</code>. Payouts are pending (estimated) until cashout; SBD values approximate USD. Not financial advice.</p>
     </footer>
 
     <script src="steem.js"></script>

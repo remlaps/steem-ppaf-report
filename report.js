@@ -1,23 +1,29 @@
 /* ============================================================
- * report.js — the Steem payout report engine.
+ * report.js — the Steem pre-payout report engine.
  *
- * Given a time window, it finds the top posts that PAID OUT in that window
- * and computes, per post, a "price per active feed".
+ * Given a window of N hours, it reports the top posts that are ABOUT TO PAY OUT,
+ * covering the span from PAYOUT_LEAD_HOURS (11) before payout to 11 + N hours
+ * before payout, and computes, per post, a "price per active feed".
  *
  * PIPELINE
- *   1. Map the window to a block range (Steem block time = 3s).
- *   2. Scan every block's virtual ops and collect the three payout ops:
- *        author_reward              -> author's net payout
- *        comment_benefactor_reward  -> beneficiary payouts
- *        curation_reward            -> curator payouts
- *      Payout columns are derived purely from these ops (converted to SBD via
- *      the on-chain feed price + vests ratio), so they never depend on the
- *      ambiguous `total_payout_value` field.
- *   3. Rank posts by grand-total payout, fetch get_content for the leaders,
- *      keep the top N.
- *   4. For each post, compute its "active feeds" (see computeActiveFeeds) and
- *      emit a row. Reply posts use their thread's top-level (root) post for
- *      the active-feeds audience, while their payout columns stay their own.
+ *   1. Payout window = [now + 11h, now + 11h + N]. Steem cashes a post out ~7 days
+ *      after it was created, so the posts that will pay out in that window were
+ *      created one week earlier.
+ *   2. Scan every block in that creation range with get_ops_in_block(block, false)
+ *      and collect `comment` operations (top-level posts and replies).
+ *   3. Pull get_content for each candidate and keep only the posts whose
+ *      cashout_time actually falls inside the payout window (this also absorbs
+ *      block-time drift), then rank them by pending (estimated) total payout.
+ *   4. For each of the top N posts, compute its "active feeds" (see
+ *      computeActiveFeeds) and emit a row. Reply posts use their thread's
+ *      top-level (root) post for the active-feeds audience, while their payout
+ *      columns stay their own.
+ *
+ * PAYOUT COLUMNS (pre-payout estimates, SBD = USD)
+ *   total         = pending_payout_value            (author gross + curators)
+ *   curators      = total * chain curation share (~50%: percent_curation_rewards)
+ *   beneficiaries = author gross * beneficiary weight share
+ *   author        = author gross - beneficiaries    (author's net)
  *
  * ACTIVE FEEDS (per root post) = |filtered union of|
  *     followers of the root author
@@ -34,6 +40,10 @@
     var RPC = global.SteemRPC;
 
     var BLOCK_TIME_SEC = 3;
+    var CASHOUT_WEEK_MS = 7 * 86400000;  // Steem cashout window: created + 7 days
+    var PAYOUT_LEAD_HOURS = 11;          // report on posts this far ahead of payout
+    var SCAN_PAD_BLOCKS = 30;            // +/- block margin before the precise cashout filter
+    var MS_PER_BLOCK = BLOCK_TIME_SEC * 1000; // 3s blocks expressed in ms
     var ACTIVITY_DAYS = 60;
     var REP_THRESHOLD = 35;
     var REP_PREFILTER = 30;      // follow_api rep below this is dropped before get_accounts
@@ -49,9 +59,9 @@
     var subsCache = new Map();      // community -> Promise<{names:Set, total:int|null}>
     var acctCache = new Map();      // name -> {reputation:Number, active:bool} | null
 
-    // Conversion factors resolved at the start of each run.
-    var conv = { sbdPerSteem: 0, steemPerVest: 0, nowMs: 0 };
-
+    // Resolved at the start of each run. Only "now" is needed here: pending payout
+    // values already come back from the node denominated in SBD.
+    var conv = { nowMs: 0, curationShare: 0.5 }; // curation share of a payout (~50% on Steem)
     // ---------------------------------------------------------------- utils
     // Parse a Steem amount string ("1.773 STEEM", "0.000 SBD", "2850.6 VESTS").
     function parseAsset(s) {
@@ -60,20 +70,6 @@
         var m = str.match(/^(-?[\d.]+)\s*([A-Z]+)$/);
         if (!m) return { amount: parseFloat(str) || 0, symbol: '' };
         return { amount: parseFloat(m[1]) || 0, symbol: m[2] };
-    }
-
-    // Convert an author/benefactor reward op {sbd_payout, steem_payout, vesting_payout} -> SBD.
-    function rewardToSbd(op) {
-        var sbd = parseAsset(op.sbd_payout).amount;
-        var steem = parseAsset(op.steem_payout).amount;
-        var vests = parseAsset(op.vesting_payout).amount;
-        return sbd + (steem + vests * conv.steemPerVest) * conv.sbdPerSteem;
-    }
-
-    // Convert a curation_reward op ({reward:"N VESTS"}) -> SBD.
-    function curationToSbd(op) {
-        var vests = parseAsset(op.reward).amount;
-        return vests * conv.steemPerVest * conv.sbdPerSteem;
     }
 
     // Steem display reputation from the raw integer, e.g. 658616203447207 -> ~77.4
@@ -87,7 +83,8 @@
 
     function parseTimeMs(t) {
         if (!t) return NaN;
-        // get_accounts / get_dynamic_global_properties return "YYYY-MM-DDTHH:MM:SS" (UTC).
+        // get_accounts / get_content / get_dynamic_global_properties return
+        // "YYYY-MM-DDTHH:MM:SS" (UTC).
         return Date.parse(t.length <= 19 ? t + 'Z' : t);
     }
 
@@ -106,6 +103,39 @@
         return /^hive-\d+$/.test(cat || '');
     }
 
+    // Beneficiary weights are in 1/100 of a percent (10000 = 100%).
+    function beneficiaryShare(content) {
+        var list = (content && content.beneficiaries) || [];
+        var sum = 0;
+        for (var i = 0; i < list.length; i++) {
+            var w = parseFloat(list[i] && list[i].weight);
+            if (isFinite(w) && w > 0) sum += w;
+        }
+        if (!isFinite(sum) || sum < 0) sum = 0;
+        if (sum > 10000) sum = 10000;
+        return sum / 10000;
+    }
+
+    // Pending (pre-payout) estimate in SBD. The node reports pending_payout_value as
+    // the TOTAL (author + curators) and leaves curator_payout_value at 0 until cashout,
+    // so the total is split using the chain's curation share (conv.curationShare, taken
+    // from get_reward_fund.percent_curation_rewards) and beneficiaries are carved out of
+    // the author's gross.
+    function pendingPayout(content) {
+        var total = parseAsset(content && content.pending_payout_value).amount;
+        if (!(total > 0)) total = 0;
+        var share = conv.curationShare;
+        if (!(share >= 0 && share <= 1)) share = 0.5;
+        var curators = total * share;
+        var authorGross = total - curators;
+        var beneficiaries = authorGross * beneficiaryShare(content);
+        return {
+            total: total,
+            curators: curators,
+            beneficiaries: beneficiaries,
+            author: authorGross - beneficiaries
+        };
+    }
     // ------------------------------------------------------------ data pulls
     // Followers of an account (paginated). Returns Map<name, displayRep> and a
     // `capped` flag. Cached per account.
@@ -202,7 +232,6 @@
             }
         }, onProgress);
     }
-
     // ------------------------------------------------ core metric per root post
     async function computeActiveFeeds(rootContent, onProgress) {
         var author = rootContent.author;
@@ -263,11 +292,9 @@
             authorCapped: authorFol.capped
         };
     }
-
     function buildRow(rank, item, isReply, rootContent, feedsInfo) {
-        var e = item.e;
         var content = item.content;
-        var total = e.authorSbd + e.benefactorSbd + e.curationSbd;
+        var p = item.payout;
         var feeds = feedsInfo.count;
         return {
             rank: rank,
@@ -275,13 +302,14 @@
             title: content.title || '(untitled)',
             url: content.url ? ('https://steemit.com' + content.url)
                              : ('https://steemit.com/@' + content.author + '/' + content.permlink),
-            payoutTotal: total,
-            payoutAuthor: e.authorSbd,
-            payoutBeneficiaries: e.benefactorSbd,
-            payoutCurators: e.curationSbd,
+            payoutTotal: p.total,
+            payoutAuthor: p.author,
+            payoutBeneficiaries: p.beneficiaries,
+            payoutCurators: p.curators,
+            cashoutTime: content.cashout_time,
             activeFeeds: feeds,
-            pricePerFeedTotal: feeds > 0 ? total / feeds : null,
-            pricePerFeedAuthor: feeds > 0 ? e.authorSbd / feeds : null,
+            pricePerFeedTotal: feeds > 0 ? p.total / feeds : null,
+            pricePerFeedAuthor: feeds > 0 ? p.author / feeds : null,
             isReply: isReply,
             rootAuthor: rootContent.author,
             rootPermlink: rootContent.permlink,
@@ -301,6 +329,7 @@
     async function run(options, ui) {
         var hours = options.hours;
         var topN = options.topN || 20;
+        var leadMs = PAYOUT_LEAD_HOURS * 3600000;
 
         // --- chain context ---
         ui.progress('init', 0, 'Connecting to Steem…');
@@ -308,87 +337,78 @@
         var head = parseInt(dgp.head_block_number, 10);
         conv.nowMs = parseTimeMs(dgp.time) || Date.now();
 
-        var price = await RPC.call('condenser_api.get_current_median_history_price', []);
-        var baseSBD = parseAsset(price.base).amount;     // SBD side
-        var quoteSTEEM = parseAsset(price.quote).amount; // STEEM side
-        conv.sbdPerSteem = quoteSTEEM > 0 ? baseSBD / quoteSTEEM : 0;
-        var tvf = parseAsset(dgp.total_vesting_fund_steem).amount;
-        var tvs = parseAsset(dgp.total_vesting_shares).amount;
-        conv.steemPerVest = tvs > 0 ? tvf / tvs : 0;
+        // Curation share of a payout (Steem: percent_curation_rewards / 10000).
+        try {
+            var fund = await RPC.call('condenser_api.get_reward_fund', ['post'], { allowNull: true, retries: 3 });
+            var pct = fund && parseFloat(fund.percent_curation_rewards);
+            conv.curationShare = (isFinite(pct) && pct > 0 && pct <= 10000) ? pct / 10000 : 0.5;
+        } catch (e) { conv.curationShare = 0.5; }
 
-        // --- block range ---
-        var startBlock = Math.max(1, head - Math.ceil(hours * 3600 / BLOCK_TIME_SEC));
+        // --- payout window: cashout between (now + 11h) and (now + 11h + window) ---
+        var payoutStartMs = conv.nowMs + leadMs;
+        var payoutEndMs = payoutStartMs + hours * 3600000;
+
+        // Posts cash out ~7 days after they are created, so scan one week earlier.
+        var createdStartMs = payoutStartMs - CASHOUT_WEEK_MS;
+        var createdEndMs = payoutEndMs - CASHOUT_WEEK_MS;
+        var startBlock = Math.max(1, head - Math.round((conv.nowMs - createdStartMs) / MS_PER_BLOCK) - SCAN_PAD_BLOCKS);
+        var endBlock = head - Math.round((conv.nowMs - createdEndMs) / MS_PER_BLOCK) + SCAN_PAD_BLOCKS;
+        if (endBlock < startBlock) endBlock = startBlock;
+
         var blocks = [];
-        for (var b = startBlock; b <= head; b++) blocks.push(b);
+        for (var b = startBlock; b <= endBlock; b++) blocks.push(b);
 
-        // --- scan payout ops ---
-        ui.progress('scan', 0, 'Scanning ' + blocks.length.toLocaleString() + ' blocks…');
-        var posts = new Map();
-        function entry(author, permlink) {
-            if (!author || !permlink) return null;
-            var key = author + '/' + permlink;
-            var e = posts.get(key);
-            if (!e) {
-                e = { author: author, permlink: permlink, authorSbd: 0, benefactorSbd: 0, curationSbd: 0, hasPayout: false };
-                posts.set(key, e);
-            }
-            return e;
-        }
-
+        // --- scan for comments (top-level posts + replies) created in that range ---
+        ui.progress('scan', 0, 'Scanning ' + blocks.length.toLocaleString() + ' blocks for posts paying out…');
+        var seen = new Map();
         await RPC.mapLimit(blocks, SCAN_CONCURRENCY, async function (blockNum) {
-            var ops = await RPC.call('condenser_api.get_ops_in_block', [blockNum, true]);
+            var ops = await RPC.call('condenser_api.get_ops_in_block', [blockNum, false]);
             if (!ops) return;
             for (var i = 0; i < ops.length; i++) {
                 var op = ops[i];
-                if (!op || !op.op) continue;
-                var type = op.op[0];
-                var data = op.op[1];
-                if (!data) continue;
-                if (type === 'author_reward') {
-                    var ea = entry(data.author, data.permlink);
-                    if (ea) { ea.authorSbd += rewardToSbd(data); ea.hasPayout = true; }
-                } else if (type === 'comment_benefactor_reward') {
-                    var eb = entry(data.author, data.permlink);
-                    if (eb) { eb.benefactorSbd += rewardToSbd(data); eb.hasPayout = true; }
-                } else if (type === 'curation_reward') {
-                    var ec = entry(data.comment_author, data.comment_permlink);
-                    if (ec) { ec.curationSbd += curationToSbd(data); ec.hasPayout = true; }
-                }
+                if (!op || !op.op || op.op[0] !== 'comment') continue;
+                var d = op.op[1];
+                if (!d || !d.author || !d.permlink) continue;
+                var key = d.author + '/' + d.permlink;
+                if (!seen.has(key)) seen.set(key, { author: d.author, permlink: d.permlink });
             }
         }, function (done, total) {
             ui.progress('scan', done / total, 'Scanning blocks… ' + done.toLocaleString() + '/' + total.toLocaleString());
         });
 
-        // --- rank by grand total ---
-        var ranked = [];
-        posts.forEach(function (e) {
-            if (e.hasPayout) ranked.push({ e: e, total: e.authorSbd + e.benefactorSbd + e.curationSbd });
-        });
-        ranked.sort(function (a, b) { return b.total - a.total; });
-
-        if (ranked.length === 0) {
+        if (seen.size === 0) {
             ui.onDone([]);
             return [];
         }
 
-        // --- fetch content for the leaders (a margin above topN for skips) ---
-        var toFetch = ranked.slice(0, Math.max(topN * 3, topN + 20));
-        ui.progress('content', 0, 'Loading post details… ' + toFetch.length + ' posts');
+        // --- load content, keep only posts whose cashout falls in the window ---
+        var candidates = Array.from(seen.values());
+        ui.progress('content', 0, 'Loading pending payouts… ' + candidates.length + ' posts');
         var withContent = [];
         var fetched = 0;
-        await RPC.mapLimit(toFetch, WORK_CONCURRENCY, async function (candidate) {
-            var content = await RPC.call('condenser_api.get_content',
-                [candidate.e.author, candidate.e.permlink], { allowNull: true });
+        await RPC.mapLimit(candidates, WORK_CONCURRENCY, async function (cand) {
+            var content = await RPC.call('condenser_api.get_content', [cand.author, cand.permlink], { allowNull: true });
             fetched++;
-            if (fetched % 5 === 0 || fetched === toFetch.length) {
-                ui.progress('content', fetched / toFetch.length, 'Loading post details… ' + fetched + '/' + toFetch.length);
+            if (fetched % 10 === 0 || fetched === candidates.length) {
+                ui.progress('content', fetched / candidates.length, 'Loading pending payouts… ' + fetched + '/' + candidates.length);
             }
-            if (content && content.author && content.permlink) {
-                withContent.push({ e: candidate.e, total: candidate.total, content: content });
-            }
+            if (!content || !content.author || !content.permlink) return;
+            // Already paid out? (defensive; the cashout filter below covers this too.)
+            if (content.last_payout && content.last_payout !== '1970-01-01T00:00:00') return;
+            var cashoutMs = parseTimeMs(content.cashout_time);
+            if (isNaN(cashoutMs) || cashoutMs < payoutStartMs || cashoutMs > payoutEndMs) return;
+            var payout = pendingPayout(content);
+            if (!(payout.total > 0)) return;
+            withContent.push({ content: content, payout: payout });
         });
-        withContent.sort(function (a, b) { return b.total - a.total; });
+
+        withContent.sort(function (a, b) { return b.payout.total - a.payout.total; });
         var top = withContent.slice(0, topN);
+
+        if (top.length === 0) {
+            ui.onDone([]);
+            return [];
+        }
 
         // --- active feeds + rows ---
         var rows = [];
@@ -437,13 +457,14 @@
         run: run,
         REP_THRESHOLD: REP_THRESHOLD,
         ACTIVITY_DAYS: ACTIVITY_DAYS,
+        PAYOUT_LEAD_HOURS: PAYOUT_LEAD_HOURS,
         // Pure helpers exposed for testing (no side effects).
         _test: {
             parseAsset: parseAsset,
-            rewardToSbd: rewardToSbd,
-            curationToSbd: curationToSbd,
             repFromRaw: repFromRaw,
             isActive: isActive,
+            beneficiaryShare: beneficiaryShare,
+            pendingPayout: pendingPayout,
             conv: conv
         }
     };

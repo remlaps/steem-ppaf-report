@@ -1,6 +1,6 @@
 /* End-to-end smoke run of the real engine on a small live window.
- * HOURS=0.02 TOPN=1 node scripts/e2e.js
- * Logs phase transitions + final rows; guarded by a 27s internal timeout so it
+ * HOURS=1 TOPN=1 node scripts/e2e.js
+ * Logs phase transitions + final rows; guarded by a 55s internal timeout so it
  * never outlives the shell command limit.
  */
 'use strict';
@@ -11,7 +11,7 @@ function load(rel) { (0, eval)(fs.readFileSync(path.join(__dirname, '..', rel), 
 load('steem.js');
 load('report.js');
 
-const HOURS = parseFloat(process.env.HOURS || '0.02');
+const HOURS = parseFloat(process.env.HOURS || '1');
 const TOPN = parseInt(process.env.TOPN || '1', 10);
 
 let lastPhase = '';
@@ -37,9 +37,9 @@ const ui = {
 };
 
 const guard = setTimeout(function () {
-    console.log('INTERNAL TIMEOUT (27s) — rows so far: ' + rows.length);
+    console.log('INTERNAL TIMEOUT (55s) — rows so far: ' + rows.length);
     process.exit(0);
-}, 27000);
+}, 55000);
 
 window.SteemReport.run({ hours: HOURS, topN: TOPN }, ui)
     .then(function (r) { clearTimeout(guard); console.log('COMPLETE ' + r.length + ' rows'); process.exit(0); })

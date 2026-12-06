@@ -9,7 +9,7 @@
 
     var els = {};
     var running = false;
-    var PRESETS = [1, 4, 8, 12];
+    var PRESETS = [1, 2, 4, 8, 12];
 
     var rows = [];          // every row the engine has produced, in arrival order
     var sortKey = 'rank';   // active sort column (matches th[data-sort])
@@ -207,8 +207,8 @@
     function phaseLabel(phase) {
         switch (phase) {
             case 'init': return 'Connecting to Steem';
-            case 'scan': return 'Scanning blocks for payouts';
-            case 'content': return 'Loading post details';
+            case 'scan': return 'Scanning blocks for posts about to pay out';
+            case 'content': return 'Loading post details + pending payouts';
             case 'feeds': return 'Computing active feeds';
             default: return '';
         }
