@@ -1,13 +1,14 @@
 # Steem Payouts per Active Feed
 
-A static GitHub Pages site that reports the **top 20 Steem posts that are about to pay
+A static GitHub Pages site that reports the **top 30 Steem posts that are about to pay
 out**, ranked and annotated with **price per active feed**.
 
 Pick a payout window (1 / 2 / 4 / 8 / 12 hours, or a custom number of hours); the page
 scans the Steem blockchain for the posts whose cashout falls in that window and lists the
 biggest ones. The window is measured **before payout**: it stretches from **11 hours before
 payout to 11 + N hours before payout**, so you see the payouts that are coming up rather
-than the ones that already happened.
+than the ones that already happened. A **posts** box beside the custom window sets how
+many rows to show (default 30).
 
 | Column | Meaning |
 |--------|---------|

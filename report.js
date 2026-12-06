@@ -42,6 +42,7 @@
     var BLOCK_TIME_SEC = 3;
     var CASHOUT_WEEK_MS = 7 * 86400000;  // Steem cashout window: created + 7 days
     var PAYOUT_LEAD_HOURS = 11;          // report on posts this far ahead of payout
+    var DEFAULT_TOPN = 30;              // default number of posts to report (app.js reads this)
     var SCAN_PAD_BLOCKS = 30;            // +/- block margin before the precise cashout filter
     var MS_PER_BLOCK = BLOCK_TIME_SEC * 1000; // 3s blocks expressed in ms
     var SUB_BASE = 'https://sds.steemworld.org/communities_api/getCommunitySubscriptions/';
@@ -379,7 +380,7 @@
     // ui: { progress(phase, pct, message), onRow(row), onDone(rows), onError(err) }
     async function run(options, ui) {
         var hours = options.hours;
-        var topN = options.topN || 20;
+        var topN = options.topN || DEFAULT_TOPN;
         var leadMs = PAYOUT_LEAD_HOURS * 3600000;
 
         // --- chain context ---
@@ -509,6 +510,7 @@
         REP_THRESHOLD: REP_THRESHOLD,
         ACTIVITY_DAYS: ACTIVITY_DAYS,
         PAYOUT_LEAD_HOURS: PAYOUT_LEAD_HOURS,
+        DEFAULT_TOPN: DEFAULT_TOPN,
         // Pure helpers exposed for testing (no side effects).
         _test: {
             parseAsset: parseAsset,

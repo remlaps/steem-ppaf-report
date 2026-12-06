@@ -149,6 +149,13 @@
         return isFinite(custom) && custom > 0 ? custom : null;
     }
 
+    // How many posts to show (from the "posts" box; falls back to the engine default).
+    function selectedTopN() {
+        var n = els.topN ? parseInt(els.topN.value, 10) : NaN;
+        if (!isFinite(n) || n < 1) n = (window.SteemReport && window.SteemReport.DEFAULT_TOPN) || 30;
+        return n;
+    }
+
     // Build one table row.
     function rowHtml(row) {
         var badges = '';
@@ -206,6 +213,7 @@
         els.empty.style.display = 'none';
         els.table.style.display = '';
         if (els.hint) els.hint.style.display = '';
+        if (els.heading) els.heading.style.display = '';
         renderRows();
     }
 
@@ -232,8 +240,11 @@
         els.tbody.innerHTML = '';
         els.table.style.display = 'none';
         if (els.hint) els.hint.style.display = 'none';
+        if (els.heading) els.heading.style.display = 'none';
         els.empty.style.display = 'none';
         if (els.phase) els.phase.textContent = '';
+        var topN = selectedTopN();
+        if (els.headingCount) els.headingCount.textContent = topN;
         setProgress(0, 'Starting…');
 
         var ui = {
@@ -261,7 +272,7 @@
             }
         };
 
-        window.SteemReport.run({ hours: hours, topN: 20 }, ui).catch(function (e) { ui.onError(e); });
+        window.SteemReport.run({ hours: hours, topN: topN }, ui).catch(function (e) { ui.onError(e); });
     }
 
     function init() {
@@ -274,7 +285,14 @@
         els.table = $('results-table');
         els.empty = $('results-empty');
         els.hint = $('sort-hint');
+        els.heading = $('results-heading');
+        els.headingCount = $('heading-count');
+        els.topN = $('top-count');
         els.activityDays = (window.SteemReport && window.SteemReport.ACTIVITY_DAYS) || 60;
+
+        var defaultTopN = (window.SteemReport && window.SteemReport.DEFAULT_TOPN) || 30;
+        if (els.topN) els.topN.value = String(defaultTopN);
+        if (els.headingCount) els.headingCount.textContent = defaultTopN;
 
         document.querySelectorAll('.tf-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -292,6 +310,15 @@
         els.custom.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') start();
         });
+
+        if (els.topN) {
+            els.topN.addEventListener('input', function () {
+                if (els.headingCount) els.headingCount.textContent = els.topN.value || defaultTopN;
+            });
+            els.topN.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') start();
+            });
+        }
 
         els.run.addEventListener('click', start);
 

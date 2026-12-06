@@ -44,6 +44,7 @@ const R = global.SteemRPC;
 const T = global.SteemReport._test;
 const S = global.SteemApp._test;
 const LEAD_HOURS = global.SteemReport.PAYOUT_LEAD_HOURS;
+assert.strictEqual(global.SteemReport.DEFAULT_TOPN, 30, 'default top-N is 30');
 
 (async function main() {
     // (1) Pure helpers ------------------------------------------------------
