@@ -83,8 +83,9 @@ author        = author gross − beneficiaries
 The page embeds the [VAAS](https://github.com/remlaps/vaas) drop-in widget (`vaas/vaas.js` +
 `vaas/vaas.css`, MIT). It polls the chain independently and rotates an ad ticker every ~90 s
 between @null-beneficiary posts and promo transfers to `null`. It is themed to match this
-page through the `theme` object passed to `VAAS.init()`, and mounts into the inline
-`.vaas-band` container above the footer (`position: 'inline'`).
+page through the `theme` object passed to `VAAS.init()` and rendered as a fixed bar pinned
+to the bottom of the viewport (`position: 'fixed'`), so it reads like a page footer; the page
+reserves bottom padding so the site footer is never hidden behind it.
 
 ## Known limitations
 

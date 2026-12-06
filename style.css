@@ -192,8 +192,9 @@ body {
 .price { color: var(--good); font-weight: 600; }
 .feeds { font-weight: 600; }
 
-/* ---- VAAS ad widget ---- */
-.vaas-band { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem 1rem; }
+/* ---- VAAS ad widget: fixed bottom bar that reads like a page footer ---- */
+body { padding-bottom: 200px; }
+.vaas-section.vaas-fixed { left: 0; right: 0; margin: 0 auto; }
 
 /* ---- Footer ---- */
 .site-footer { max-width: 900px; margin: 1rem auto 2.5rem; padding: 0 1.25rem; color: var(--muted); font-size: 0.85rem; }

@@ -66,9 +66,7 @@
         </table>
     </section>
 
-    <section class="vaas-band" aria-label="Visibility as a Service">
-        <div id="vaas"></div>
-    </section>
+    <div id="vaas"></div>
 
     <footer class="site-footer">
         <details>
@@ -91,7 +89,7 @@
     <script>
         if (window.VAAS) {
             VAAS.init({
-                position: 'inline',
+                position: 'fixed',
                 theme: {
                     bg: '#161b22',
                     text: '#e6edf3',
@@ -102,6 +100,21 @@
                     radius: '12px'
                 }
             }).mount('#vaas');
+            // Reserve space equal to the fixed bar so it never covers page content/footer.
+            (function () {
+                function pad() {
+                    var bar = document.querySelector('#vaas .vaas-section');
+                    if (bar) document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px';
+                }
+                pad();
+                window.addEventListener('resize', pad);
+                if (window.ResizeObserver) {
+                    var bar = document.querySelector('#vaas .vaas-section');
+                    if (bar) new ResizeObserver(pad).observe(bar);
+                }
+                setTimeout(pad, 500);
+                setTimeout(pad, 2000);
+            })();
         }
     </script>
 </body>
