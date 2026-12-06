@@ -1,4 +1,4 @@
-# Steem Payout Report — Price per Active Feed
+# Steem Payouts per Active Feed
 
 A static GitHub Pages site that reports the **top 20 Steem posts that are about to pay
 out**, ranked and annotated with **price per active feed**.
@@ -88,10 +88,10 @@ author        = author gross − beneficiaries
   `last_root_post` / `last_account_update` timestamps, not a full history scan, so an
   account whose only recent action was a transfer is treated as inactive. This keeps the
   computation feasible in the browser.
-- **Community subscribers are capped.** The public node's `bridge.list_subscribers`
-  accepts only a community name and returns at most ~250 subscribers with no pagination.
-  For communities larger than that, the subscriber component is a *sample* (flagged with
-  `*` in the table and shown as "sampled N of M").
+- **Community subscribers.** The full subscriber list comes from the SteemWorld SDS index
+  (`sds.steemworld.org/communities_api/getCommunitySubscriptions/<community>`). If that
+  service is unavailable, the report falls back to the public node's `bridge.list_subscribers`,
+  which returns only the newest ~250 with no pagination; those rows are flagged with `*`.
 - **Resteemers may be truncated.** A `get_content` response can cap `reblogged_by` for
   very heavily-resteemed posts, so those followers can be undercounted.
 - **Cost grows with the window.** A 12 h window scans ~14,400 blocks; large custom

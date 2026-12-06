@@ -76,6 +76,13 @@ const LEAD_HOURS = global.SteemReport.PAYOUT_LEAD_HOURS;
         'total = author + beneficiaries + curators');
     assert.strictEqual(T.pendingPayout({}).total, 0, 'empty content -> 0');
     console.log('ok  pendingPayout  (10 total -> 5 curators, 1.25 beneficiaries, 3.75 author at a 50% curation share)');
+
+    // (1c) SteemWorld SDS subscriber payload parsing ------------------------
+    const subs = T.parseSubscriptions({ code: 0, result: { cols: { time: 0, subscriber: 1 }, rows: [[111, 'alice'], [222, 'bob'], [333, 'alice']] } });
+    assert.strictEqual(subs.size, 2, 'de-duplicates subscriber names');
+    assert.ok(subs.has('alice') && subs.has('bob'));
+    assert.strictEqual(T.parseSubscriptions({}).size, 0, 'empty payload -> empty set');
+    console.log('ok  parseSubscriptions  (rows -> unique names)');
     // (1c) Result-table sorting (pure logic from app.js) --------------------
     const sample = [
         { rank: 1, title: 'Beta', payoutTotal: 10, payoutAuthor: 5, payoutBeneficiaries: 0, activeFeeds: 100, pricePerFeedTotal: 0.1, pricePerFeedAuthor: 0.05 },
@@ -133,6 +140,16 @@ const LEAD_HOURS = global.SteemReport.PAYOUT_LEAD_HOURS;
     assert.strictEqual(T.isActive({ last_vote_time: dgp.time }), true, 'recent activity = active');
     assert.strictEqual(T.isActive({ last_vote_time: '2000-01-01T00:00:00' }), false, 'old activity = inactive');
     console.log('ok  isActive');
+
+    // SteemWorld SDS: the CORS-open index the engine uses for the FULL subscriber list.
+    try {
+        const sds = await fetch('https://sds.steemworld.org/communities_api/getCommunitySubscriptions/hive-172186');
+        const many = T.parseSubscriptions(await sds.json());
+        if (many.size >= 250) console.log('ok  live SDS subscribers  (hive-172186 -> ' + many.size + ' subscribers)');
+        else console.log('warn  live SDS subscribers  (only ' + many.size + ')');
+    } catch (e) {
+        console.log('warn  live SDS check skipped (' + e.message + ')');
+    }
 
     // The payout window starts LEAD_HOURS from now, so its posts were created a week before.
     const HOUR = 3600000, WEEK = 7 * 86400000;

@@ -44,6 +44,7 @@
     var PAYOUT_LEAD_HOURS = 11;          // report on posts this far ahead of payout
     var SCAN_PAD_BLOCKS = 30;            // +/- block margin before the precise cashout filter
     var MS_PER_BLOCK = BLOCK_TIME_SEC * 1000; // 3s blocks expressed in ms
+    var SUB_BASE = 'https://sds.steemworld.org/communities_api/getCommunitySubscriptions/';
     var ACTIVITY_DAYS = 60;
     var REP_THRESHOLD = 35;
     var REP_PREFILTER = 30;      // follow_api rep below this is dropped before get_accounts
@@ -167,33 +168,79 @@
         return promise;
     }
 
-    // Subscribers of a community. NOTE: the node's bridge.list_subscribers takes
-    // only the community name and returns a capped slice (~250); there is no
-    // pagination on this API. We also grab the advertised total for transparency.
+    // Parse a SteemWorld communities_api/getCommunitySubscriptions payload:
+    //   { code: 0, result: { cols: { time: 0, subscriber: 1 }, rows: [[ts, "name"], ...] } }
+    function parseSubscriptions(data) {
+        var names = new Set();
+        var result = data && data.result;
+        var cols = (result && result.cols) || {};
+        var rows = (result && result.rows) || [];
+        var idx = (cols.subscriber != null) ? cols.subscriber : 1;
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var name = row && row[idx];
+            if (name) names.add(name);
+        }
+        return names;
+    }
+
+    // Full subscriber list from SteemWorld's SDS index (CORS-open, COMPLETE list).
+    // The public node only exposes the newest ~250, so this is the primary source.
+    // Throws on failure so the caller can fall back to the capped node API.
+    async function fetchSubscribersFull(community) {
+        var url = SUB_BASE + encodeURIComponent(community);
+        var lastErr;
+        for (var attempt = 0; attempt <= 3; attempt++) {
+            if (attempt > 0) await RPC.sleep(300 * attempt);
+            try {
+                var res = await fetch(url);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                var data = await res.json();
+                if (!data || data.code !== 0) throw new Error('SDS error ' + (data && data.code));
+                var names = parseSubscriptions(data);
+                if (names.size === 0) throw new Error('empty subscriber list');
+                return names;
+            } catch (e) {
+                lastErr = e;
+            }
+        }
+        throw lastErr || new Error('subscriber fetch failed');
+    }
+
+    // Subscribers of a community. Prefer SteemWorld's SDS index (full list); the
+    // public node's bridge.list_subscribers returns only the newest ~250 with no
+    // pagination, so it is a fallback flagged `sampled` when used.
     function getSubscribers(community) {
         if (subsCache.has(community)) return subsCache.get(community);
         var promise = (async function () {
-            var names = new Set();
+            // 1. Full list from SteemWorld SDS.
+            try {
+                var full = await fetchSubscribersFull(community);
+                return { names: full, total: full.size, sampled: false };
+            } catch (e) { /* fall through to the capped node API */ }
+
+            // 2. Fallback: public node bridge (capped ~250, newest first).
             var total = null;
             try {
                 var com = await RPC.call('bridge.get_community', [community, ''], { allowNull: true, retries: 4 });
                 if (com && typeof com.subscribers === 'number') total = com.subscribers;
             } catch (e) { /* ignore */ }
-            // The bridge is flaky and sometimes returns an empty array; retry a few
-            // times before accepting an empty sample (only when we know total > 0).
+
+            var names = new Set();
             for (var attempt = 0; attempt < 3 && names.size === 0; attempt++) {
                 if (attempt > 0) await RPC.sleep(400 * attempt);
                 try {
                     var list = await RPC.call('bridge.list_subscribers', [community], { allowNull: true, retries: 4 });
                     if (list && list.length) {
                         for (var i = 0; i < list.length; i++) {
-                            var v = list[i] && list[i].value;
+                            var item = list[i];
+                            var v = Array.isArray(item) ? item : (item && item.value);
                             if (v && v[0]) names.add(v[0]);
                         }
                     }
                 } catch (e) { /* keep trying */ }
             }
-            return { names: names, total: total };
+            return { names: names, total: total, sampled: true };
         })();
         subsCache.set(community, promise);
         return promise;
@@ -252,11 +299,13 @@
 
         // 2. community subscribers (rep resolved later)
         var communityTotal = null;
-        var communitySampled = 0;
+        var communityListed = 0;
+        var communitySampled = false;
         if (community) {
             var subs = await getSubscribers(community);
             communityTotal = subs.total;
-            communitySampled = subs.names.size;
+            communityListed = subs.names.size;
+            communitySampled = !!subs.sampled;
             subs.names.forEach(function (n) { candidates.add(n); });
         }
 
@@ -286,6 +335,7 @@
             candidateCount: names.length,
             community: community,
             communityTotal: communityTotal,
+            communityListed: communityListed,
             communitySampled: communitySampled,
             rebloggers: rebloggers.length,
             rebloggersCapped: moreRebloggers || rebloggerCapped,
@@ -315,6 +365,7 @@
             rootPermlink: rootContent.permlink,
             community: feedsInfo.community,
             communityTotal: feedsInfo.communityTotal,
+            communityListed: feedsInfo.communityListed,
             communitySampled: feedsInfo.communitySampled,
             candidateCount: feedsInfo.candidateCount,
             rebloggers: feedsInfo.rebloggers,
@@ -441,7 +492,7 @@
                         'Computing active feeds for post ' + (idx + 1) + '/' + top.length + ' (accounts ' + d.toLocaleString() + '/' + t.toLocaleString() + ')');
                 });
             } catch (e) {
-                feedsInfo = { count: 0, candidateCount: 0, community: null, communityTotal: null, communitySampled: 0, rebloggers: 0, rebloggersCapped: false, authorCapped: false };
+                feedsInfo = { count: 0, candidateCount: 0, community: null, communityTotal: null, communityListed: 0, communitySampled: false, rebloggers: 0, rebloggersCapped: false, authorCapped: false };
             }
 
             var row = buildRow(idx + 1, item, isReply, rootContent, feedsInfo);
@@ -465,6 +516,7 @@
             isActive: isActive,
             beneficiaryShare: beneficiaryShare,
             pendingPayout: pendingPayout,
+            parseSubscriptions: parseSubscriptions,
             conv: conv
         }
     };

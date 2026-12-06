@@ -30,7 +30,7 @@ const ui = {
             ' benef=' + r.payoutBeneficiaries.toFixed(3) + ' feeds=' + r.activeFeeds +
             ' $/feed(total)=' + (r.pricePerFeedTotal == null ? 'n/a' : r.pricePerFeedTotal.toFixed(4)) +
             (r.isReply ? ' [reply->@' + r.rootAuthor + ']' : '') +
-            (r.community ? ' [' + r.community + ' ' + r.communitySampled + '/' + r.communityTotal + ']' : ''));
+            (r.community ? ' [' + r.community + ' ' + r.communityListed + '/' + r.communityTotal + (r.communitySampled ? ' capped' : '') + ']' : ''));
     },
     onDone: function (r) { console.log('DONE ' + r.length + ' rows'); },
     onError: function (e) { console.log('ERR ' + e); }

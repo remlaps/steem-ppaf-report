@@ -3,13 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Steem Payout Report — price per active feed</title>
-    <meta name="description" content="Top Steem posts about to pay out (11+ hours before cashout), ranked with price per active feed.">
+    <title>Steem Payouts per Active Feed</title>
+    <meta name="description" content="Steem payouts per active feed: top posts about to pay out (11+ hours before cashout), ranked by price per active feed.">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header class="site-header">
-        <h1>Steem Payout Report</h1>
+        <h1>Steem Payouts per Active Feed</h1>
         <p class="tagline">Top posts <strong>about to pay out</strong> (11 hours or more before cashout), ranked by <strong>price per active feed</strong>.</p>
     </header>
 
@@ -72,7 +72,7 @@
                 <li><strong>Payout (est.)</strong> — <code>total</code> is <code>pending_payout_value</code>, <code>curators</code> is the chain curation share of the total (<code>curator_payout_value</code> reads 0 until cashout), <code>beneficiaries</code> is the author's gross times the beneficiary weight share, and <code>author</code> is the author's net (gross minus beneficiaries). All in SBD (≈&nbsp;USD) at the current feed price.</li>
                 <li><strong>Active feeds</strong> — the unique count, filtered to reputation&nbsp;&gt;&nbsp;35 and active within the last 60 days, of the union of: the author's followers, the post's community subscribers, and the followers of every account that resteemed the post. For a <em>reply</em> payout, this audience is taken from the thread's <em>top-level</em> post.</li>
                 <li><strong>Price per feed</strong> = estimated payout ÷ active feeds.</li>
-                <li><em>Known limits:</em> pending payouts are <em>estimates</em> that move with votes and price until cashout; a vote in the final 12 hours can shift a post's <code>cashout_time</code>; "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); a community's subscriber list is capped (~250) by the node's bridge API, so large communities are sampled (marked&nbsp;*); and a very heavily-resteemed post may have a truncated resteemer list.</li>
+                <li><em>Known limits:</em> pending payouts are <em>estimates</em> that move with votes and price until cashout; a vote in the final 12 hours can shift a post's <code>cashout_time</code>; "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); community subscribers come from the SteemWorld SDS index (the full list) &mdash; if that service is unavailable the public node only exposes the newest ~250 and rows are marked&nbsp;*; and a very heavily-resteemed post may have a truncated resteemer list.</li>
             </ul>
         </details>
         <p class="disclaimer">Data straight from the Steem blockchain via <code>api.steemit.com</code>. Payouts are pending (estimated) until cashout; SBD values approximate USD. Not financial advice.</p>

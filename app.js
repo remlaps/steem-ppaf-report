@@ -156,9 +156,14 @@
             badges += '<span class="badge badge-reply" title="This payout was on a reply. Active feeds are measured from the thread\'s top-level post.">&#8627; reply · audience of @' + esc(row.rootAuthor) + '</span>';
         }
         if (row.community) {
-            var subNote = row.communityTotal != null
-                ? ' (' + fmtNum(row.communitySampled) + ' of ' + fmtNum(row.communityTotal) + ' subscribers sampled)'
-                : '';
+            var subNote = '';
+            if (row.communitySampled) {
+                subNote = row.communityTotal != null
+                    ? ' (' + fmtNum(row.communityListed) + ' of ' + fmtNum(row.communityTotal) + ' subscribers; node capped)'
+                    : ' (subscriber list capped by node)';
+            } else if (row.communityTotal != null) {
+                subNote = ' (' + fmtNum(row.communityTotal) + ' subscribers)';
+            }
             badges += '<span class="badge badge-community" title="Community ' + esc(row.community) + subNote + '">' + esc(row.community) + '</span>';
         }
 
@@ -166,8 +171,8 @@
         feedNote += ' Candidates evaluated: ' + fmtNum(row.candidateCount) + '.';
         feedNote += ' Resteemers: ' + fmtNum(row.rebloggers) + (row.rebloggersCapped ? ' (capped)' : '') + '.';
         if (row.authorCapped) feedNote += ' Author follower list capped.';
-        if (row.communityTotal != null && row.communityTotal > row.communitySampled) {
-            feedNote += ' NOTE: this community has ' + fmtNum(row.communityTotal) + ' subscribers but the public node only exposes ' + fmtNum(row.communitySampled) + ', so the subscriber component is a sample.';
+        if (row.communitySampled) {
+            feedNote += ' NOTE: the public node only exposes ' + fmtNum(row.communityListed) + ' of the community subscribers' + (row.communityTotal != null ? ' (' + fmtNum(row.communityTotal) + ' total)' : '') + ', so the subscriber component is capped.';
         }
 
         return '<tr>' +
@@ -181,7 +186,7 @@
             '<td class="num">' + fmtSbd(row.payoutAuthor) + '</td>' +
             '<td class="num">' + fmtSbd(row.payoutBeneficiaries) + '</td>' +
             '<td class="num feeds" title="' + esc(feedNote) + '">' + fmtNum(row.activeFeeds) +
-                (row.communityTotal != null && row.communityTotal > row.communitySampled ? ' <span class="warn-dot" title="community subscriber list is sampled">*</span>' : '') +
+                (row.communitySampled ? ' <span class="warn-dot" title="community subscriber list is capped by the public node">*</span>' : '') +
             '</td>' +
             '<td class="num price">' + fmtSbd(row.pricePerFeedTotal) + '<span class="per">/feed</span></td>' +
             '<td class="num price">' + fmtSbd(row.pricePerFeedAuthor) + '<span class="per">/feed</span></td>' +

@@ -68,7 +68,9 @@ both **reputation > 35** and **active within 60 days**.
   the account's display reputation, which is used as a cheap pre-filter before the
   authoritative check.
 - **Community subscribers** — the post's `category`, when it matches `^hive-\d+$`.
-  Retrieved with `bridge.list_subscribers(community)`.
+  Retrieved in full from the SteemWorld SDS index
+  (`sds.steemworld.org/communities_api/getCommunitySubscriptions/<community>`); the
+  node's `bridge.list_subscribers` (newest ~250) is only a fallback.
 - **Resteemers** — `get_content().reblogged_by`, then each resteemer's followers.
 
 Reputation and activity are finalised via batched `condenser_api.get_accounts`
@@ -84,12 +86,13 @@ Reputation and activity are finalised via batched `condenser_api.get_accounts`
 | Pending payout + cashout | `condenser_api.get_content` | returns `cashout_time`, `created`, `pending_payout_value`, `curator_payout_value`, `beneficiaries`, `reblogged_by`, `depth`, `root_author`/`root_permlink`. |
 | Followers (+rep) | `follow_api.get_followers` | paginates to 1000/page over the full list. |
 | Community info | `bridge.get_community` | returns `subscribers` count. |
-| Community subs | `bridge.list_subscribers(community)` | **accepts only the community name; capped at ~250, no pagination.** |
+| Community subs (full) | SteemWorld SDS `communities_api/getCommunitySubscriptions/<community>` | complete list, CORS-open. |
+| Community subs (fallback) | `bridge.list_subscribers(community)` | **only the newest ~250; no pagination.** |
 | Accounts | `condenser_api.get_accounts([names])` | raw `reputation` + `last_*` activity timestamps. |
 
-The `bridge.list_subscribers` cap is the one unavoidable external limitation; for
-communities larger than ~250 subscribers the subscriber component is a sample, which
-the UI marks with `*` and "sampled N of M".
+The SteemWorld SDS index supplies the complete subscriber list; `bridge.list_subscribers`
+(which exposes only the newest ~250) is kept only as a fallback, which the UI marks with
+`*` when it is used.
 
 ## Reliability
 
