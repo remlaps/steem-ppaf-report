@@ -174,7 +174,7 @@
             badges += '<span class="badge badge-community" title="Community ' + esc(row.community) + subNote + '">' + esc(row.community) + '</span>';
         }
 
-        var feedNote = 'Active feeds = unique accounts (rep > 35, active in ' + els.activityDays + ' days) among author followers + community subscribers + followers of resteemers.';
+        var feedNote = 'Active feeds = unique accounts (rep > 35, active in ' + els.activityDays + ' days) among author followers + community subscribers + followers of resteemers, plus the posting account itself.';
         feedNote += ' Candidates evaluated: ' + fmtNum(row.candidateCount) + '.';
         feedNote += ' Resteemers: ' + fmtNum(row.rebloggers) + (row.rebloggersCapped ? ' (capped)' : '') + '.';
         if (row.authorCapped) feedNote += ' Author follower list capped.';

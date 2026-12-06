@@ -331,6 +331,10 @@
             if (info && info.active && info.reputation > REP_THRESHOLD) count++;
         }
 
+        // Count the posting account itself as one feed: it is always part of the
+        // audience and guarantees a non-zero denominator for price-per-feed.
+        count += 1;
+
         return {
             count: count,
             candidateCount: names.length,

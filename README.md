@@ -37,6 +37,9 @@ last. Rows stream in as they are computed and stay in the chosen order.
 - have **reputation > 35**, and
 - have been **active in the last 60 days** (a vote, post/comment, or profile update).
 
+**Plus the posting account itself**, which is always counted as one feed — so the count is
+never zero and `price per feed` is always defined.
+
 For a payout on a **reply** (a comment), the audience is measured from the thread's
 **top-level post** — its author, community and resteemers — while the payout columns
 stay the reply's own amounts.
