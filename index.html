@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Steem Payouts per Active Feed</title>
+    <meta name="description" content="Steem payouts per active feed: top posts about to pay out (12+ hours before cashout), ranked by price per active feed.">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="vaas/vaas.css">
+</head>
+<body>
+    <header class="site-header">
+        <h1>Steem Payouts per Active Feed</h1>
+        <p class="tagline">Top posts <strong>about to pay out</strong> (12 hours or more before cashout), ranked by <strong>price per active feed</strong>.</p>
+    </header>
+
+    <section class="controls" aria-label="Report controls">
+        <div class="window-row">
+            <span class="control-label">Payout window</span>
+            <div class="tf-buttons" role="group" aria-label="Payout window presets">
+                <button class="tf-btn" type="button" data-hours="1">1 hr</button>
+                <button class="tf-btn" type="button" data-hours="2">2 hr</button>
+                <button class="tf-btn" type="button" data-hours="4">4 hr</button>
+                <button class="tf-btn" type="button" data-hours="8">8 hr</button>
+                <button class="tf-btn" type="button" data-hours="12">12 hr</button>
+            </div>
+            <label class="custom-label">
+                or custom
+                <input id="custom-hours" type="number" min="0.1" step="0.1" placeholder="hours" aria-label="Custom payout window in hours">
+                <span class="unit">hrs</span>
+            </label>
+            <label class="custom-label" title="Number of posts to show">
+                posts
+                <input id="top-count" type="number" min="1" max="200" step="1" value="30" aria-label="Number of posts to show">
+            </label>
+            <label class="custom-label checkbox-label" title="Hide posts that received a vote from any of steemcurator01&ndash;09 or booming01&ndash;03.">
+                <input id="exclude-curated" type="checkbox" aria-label="Exclude posts voted by steemcurator01 to 09 or booming01 to 03">
+                exclude steemcurator / booming votes
+            </label>
+            <label class="custom-label" title="Only show posts that received a vote from this account (case-insensitive). Leave blank to show all posts.">
+                include voter
+                <input id="include-voter" type="text" placeholder="account" maxlength="16" aria-label="Only show posts voted by this specific account">
+            </label>
+            <label class="custom-label" title="Hide posts that received a vote from this account (case-insensitive). Leave blank to exclude none.">
+                exclude voter
+                <input id="exclude-voter" type="text" placeholder="account" maxlength="16" aria-label="Hide posts voted by this specific account">
+            </label>
+            <button id="run-btn" class="run-btn" type="button">Run report</button>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="progress-head">
+                <span id="progress-phase" class="progress-phase"></span>
+                <span id="progress-status" class="progress-status"></span>
+            </div>
+            <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        </div>
+    </section>
+
+    <section class="results" aria-label="Results">
+        <h2 id="results-heading" class="results-heading" style="display:none">This table shows feed information about the top <span id="heading-count">30</span> posts during the specified time window.</h2>
+        <div id="results-empty" class="results-empty">
+            Choose a payout window and press <em>Run report</em>.
+        </div>
+        <p id="sort-hint" class="sort-hint" style="display:none">
+            Click a column header to sort &mdash; click again to reverse. Numeric columns start
+            with the largest value first; empty cells (<code>&mdash;</code>) always sort last.
+        </p>
+        <table id="results-table" class="results-table" style="display:none">
+            <thead>
+                <tr>
+                    <th class="col-rank sortable" scope="col" data-sort="rank" aria-sort="none" tabindex="0" title="Sort by rank (estimated payout, highest first).">#<span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="col-post sortable" scope="col" data-sort="post" aria-sort="none" tabindex="0" title="Sort by post title.">Post<span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="payoutTotal" aria-sort="none" tabindex="0" title="Sort by estimated total payout. pending_payout_value: author gross + curators, in SBD ≈ USD.">Payout<br><span class="th-sub">total (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="payoutAuthor" aria-sort="none" tabindex="0" title="Sort by estimated author payout: author gross minus beneficiary shares, SBD ≈ USD.">Payout<br><span class="th-sub">author (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="payoutBeneficiaries" aria-sort="none" tabindex="0" title="Sort by estimated beneficiary payout, derived from the post's beneficiary weights.">Payout<br><span class="th-sub">beneficiaries (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="activeFeeds" aria-sort="none" tabindex="0" title="Sort by active feeds. Unique accounts (rep &gt; 35, active in last 60 days) among the post's author followers, community subscribers and followers of its resteemers, plus the posting account itself. Reply payouts use the thread's top-level post.">Active<br><span class="th-sub">feeds</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="pricePerFeedTotal" aria-sort="descending" tabindex="0" title="Sort by total price per feed. Estimated total payout ÷ active feeds.">Price / feed<br><span class="th-sub">total</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="pricePerFeedAuthor" aria-sort="none" tabindex="0" title="Sort by author price per feed. Estimated author payout ÷ active feeds.">Price / feed<br><span class="th-sub">author</span><span class="sort-ind" aria-hidden="true"></span></th>
+                </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+        </table>
+    </section>
+
+    <div id="vaas"></div>
+
+    <footer class="site-footer">
+        <details>
+            <summary>How these numbers are computed</summary>
+            <ul>
+                <li><strong>Posts about to pay out</strong> — the report looks one week back (posts cash out ~7 days after creation) and keeps only posts whose <code>cashout_time</code> falls between <strong>12 hours</strong> and <strong>12 + N hours</strong> from now, where N is the selected window.</li>
+                <li><strong>Payout (est.)</strong> — <code>total</code> is <code>pending_payout_value</code>, <code>curators</code> is the chain curation share of the total (<code>curator_payout_value</code> reads 0 until cashout), <code>beneficiaries</code> is the author's gross times the beneficiary weight share, and <code>author</code> is the author's net (gross minus beneficiaries). All in SBD (≈&nbsp;USD) at the current feed price.</li>
+                <li><strong>Active feeds</strong> — the unique count, filtered to reputation&nbsp;&gt;&nbsp;35 and active within the last 60 days, of the union of: the author's followers, the post's community subscribers, and the followers of every account that resteemed the post. The posting account itself is always counted as one feed (so the count is never zero). For a <em>reply</em> payout, this audience is taken from the thread's <em>top-level</em> post.</li>
+                <li><strong>Price per feed</strong> = estimated payout ÷ active feeds.</li>
+                <li><em>Known limits:</em> pending payouts are <em>estimates</em> that move with votes and price until cashout; in the final 12 hours before cashout the influence of an upvote or downvote declines <em>linearly</em> to about zero at payout time, and while a late vote can change a post's payout <em>value</em> it cannot change the payout <em>time</em> (<code>cashout_time</code> is fixed at creation&nbsp;+&nbsp;7&nbsp;days); "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); community subscribers come from the SteemWorld SDS index (the full list) &mdash; if that service is unavailable the public node only exposes the newest ~250 and rows are marked&nbsp;*; and a very heavily-resteemed post may have a truncated resteemer list.</li>
+            </ul>
+        </details>
+        <p class="disclaimer">Data straight from the Steem blockchain via <code>api.steemit.com</code>. Payouts are pending (estimated) until cashout; SBD values approximate USD. Not financial advice.</p>
+        <p class="license">Licensed under the <a href="https://github.com/remlaps/steem-ppaf-report/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>. <a href="https://github.com/remlaps/steem-ppaf-report" target="_blank" rel="noopener">View source on GitHub</a>.</p>
+        <p class="version">v0.1.0-beta.1 &middot; <a href="https://github.com/remlaps/steem-ppaf-report/blob/master/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a></p>
+    </footer>
+
+    <script src="steem.js"></script>
+    <script src="report.js"></script>
+    <script src="app.js"></script>
+    <script src="vaas/vaas.js"></script>
+    <script>
+        if (window.VAAS) {
+            VAAS.init({
+                position: 'fixed',
+                theme: {
+                    bg: '#161b22',
+                    text: '#e6edf3',
+                    muted: '#8b98a9',
+                    accent: '#4aa3ff',
+                    cardBg: 'rgba(28, 35, 48, 0.6)',
+                    border: '#2a3444',
+                    radius: '12px'
+                }
+            }).mount('#vaas');
+            // Reserve space equal to the fixed bar so it never covers page content/footer.
+            (function () {
+                function pad() {
+                    var bar = document.querySelector('#vaas .vaas-section');
+                    if (bar) document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px';
+                }
+                pad();
+                window.addEventListener('resize', pad);
+                if (window.ResizeObserver) {
+                    var bar = document.querySelector('#vaas .vaas-section');
+                    if (bar) new ResizeObserver(pad).observe(bar);
+                }
+                setTimeout(pad, 500);
+                setTimeout(pad, 2000);
+            })();
+        }
+    </script>
+</body>
+</html>
