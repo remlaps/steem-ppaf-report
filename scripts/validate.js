@@ -59,7 +59,7 @@ assert.strictEqual(global.SteemReport.DEFAULT_TOPN, 30, 'default top-N is 30');
     console.log('ok  repFromRaw  (658616203447207 -> ' + rep.toFixed(2) + ')');
 
     // (1b) Pending payout + beneficiary split -------------------------------
-    assert.strictEqual(LEAD_HOURS, 11, 'report leads payout by 11 hours');
+    assert.strictEqual(LEAD_HOURS, 12, 'report leads payout by 12 hours');
     assert.strictEqual(T.beneficiaryShare({ beneficiaries: [{ account: 'a', weight: 1500 }, { account: 'b', weight: 1000 }] }), 0.25);
     assert.strictEqual(T.beneficiaryShare({}), 0);
     assert.strictEqual(T.beneficiaryShare({ beneficiaries: [{ weight: 20000 }] }), 1, 'weights clamp at 100%');
@@ -84,6 +84,21 @@ assert.strictEqual(global.SteemReport.DEFAULT_TOPN, 30, 'default top-N is 30');
     assert.ok(subs.has('alice') && subs.has('bob'));
     assert.strictEqual(T.parseSubscriptions({}).size, 0, 'empty payload -> empty set');
     console.log('ok  parseSubscriptions  (rows -> unique names)');
+
+    // (1d) Curator / booming vote filter -----------------------------------
+    ['steemcurator01', 'steemcurator05', 'steemcurator09', 'booming01', 'booming02', 'booming03'].forEach(function (n) {
+        assert.strictEqual(T.isCuratorVote(n), true, 'expected ' + n + ' to match');
+    });
+    ['steemcurator0', 'steemcurator10', 'steemcurator00', 'booming0', 'booming04', 'alice', ''].forEach(function (n) {
+        assert.strictEqual(T.isCuratorVote(n), false, 'expected "' + n + '" NOT to match');
+    });
+    assert.strictEqual(T.isCuratorVote(null), false, 'null voter -> false');
+    assert.strictEqual(T.hasCuratorVote({ active_votes: [{ voter: 'alice' }, { voter: 'steemcurator03' }] }), true, 'curator vote detected');
+    assert.strictEqual(T.hasCuratorVote({ active_votes: [{ voter: 'alice' }, { voter: 'booming02' }] }), true, 'booming vote detected');
+    assert.strictEqual(T.hasCuratorVote({ active_votes: [{ voter: 'alice' }, { voter: 'bob' }] }), false, 'no matching vote');
+    assert.strictEqual(T.hasCuratorVote({}), false, 'missing active_votes -> false');
+    assert.strictEqual(T.hasCuratorVote(null), false, 'null content -> false');
+    console.log('ok  isCuratorVote/hasCuratorVote  (steemcurator01-09 + booming01-03, not others)');
     // (1c) Result-table sorting (pure logic from app.js) --------------------
     const sample = [
         { rank: 1, title: 'Beta', payoutTotal: 10, payoutAuthor: 5, payoutBeneficiaries: 0, activeFeeds: 100, pricePerFeedTotal: 0.1, pricePerFeedAuthor: 0.05 },

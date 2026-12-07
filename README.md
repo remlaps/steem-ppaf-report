@@ -5,10 +5,12 @@ out**, ranked and annotated with **price per active feed**.
 
 Pick a payout window (1 / 2 / 4 / 8 / 12 hours, or a custom number of hours); the page
 scans the Steem blockchain for the posts whose cashout falls in that window and lists the
-biggest ones. The window is measured **before payout**: it stretches from **11 hours before
-payout to 11 + N hours before payout**, so you see the payouts that are coming up rather
+biggest ones. The window is measured **before payout**: it stretches from **12 hours before
+payout to 12 + N hours before payout**, so you see the payouts that are coming up rather
 than the ones that already happened. A **posts** box beside the custom window sets how
-many rows to show (default 30).
+many rows to show (default 30). An optional **exclude steemcurator / booming votes**
+checkbox hides any post that received a vote from `steemcurator01`–`steemcurator09` or
+`booming01`–`booming03`.
 
 | Column | Meaning |
 |--------|---------|
@@ -47,7 +49,7 @@ stay the reply's own amounts.
 ## How the numbers are produced (pipeline)
 
 1. **Payout window → creation window.** Steem cashes a post out ~7 days after creation,
-   so posts paying out between `now + 11h` and `now + 11h + N` were created about one
+   so posts paying out between `now + 12h` and `now + 12h + N` were created about one
    week earlier.
 2. **Scan comment ops.** Every block in that creation range is scanned with
    `get_ops_in_block(block, false)` for `comment` operations (top-level posts and replies).
@@ -95,9 +97,11 @@ reserves bottom padding so the site footer is never hidden behind it.
 
 - **Payouts are estimates.** `pending_payout_value` is priced at the current feed and can
   move with votes or price right up until cashout.
-- **Late-vote cashout drift.** A vote in the final 12 hours can push `cashout_time` out, so a
-  heavily-voted post can slide out of (or into) the window. The report filters on the
-  `cashout_time` it sees at scan time and does not widen its block scan to chase those posts.
+- **Late votes change value, not timing.** A post's `cashout_time` is fixed at creation
+  + 7 days, so votes never push a payout in or out of the window. In the final 12 hours
+  before cashout, however, the influence of an upvote or downvote declines **linearly** to
+  essentially zero at payout time — a late vote can nudge the (estimated) payout *value*,
+  but it cannot change the payout *time*.
 - **"Active" is a shortcut.** It uses account `last_vote_time` / `last_post` /
   `last_root_post` / `last_account_update` timestamps, not a full history scan, so an
   account whose only recent action was a transfer is treated as inactive. This keeps the
@@ -127,3 +131,10 @@ npx serve .
 Pages** source to the `gh-pages` branch, root folder.
 
 Data is read directly from `https://api.steemit.com` in the browser.
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+- **Source:** [github.com/remlaps/steem-ppaf-report](https://github.com/remlaps/steem-ppaf-report)
+- The vendored VAAS ad widget (`vaas/`) is also MIT-licensed — see [remlaps/vaas](https://github.com/remlaps/vaas).

@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Steem Payouts per Active Feed</title>
-    <meta name="description" content="Steem payouts per active feed: top posts about to pay out (11+ hours before cashout), ranked by price per active feed.">
+    <meta name="description" content="Steem payouts per active feed: top posts about to pay out (12+ hours before cashout), ranked by price per active feed.">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="vaas/vaas.css">
 </head>
 <body>
     <header class="site-header">
         <h1>Steem Payouts per Active Feed</h1>
-        <p class="tagline">Top posts <strong>about to pay out</strong> (11 hours or more before cashout), ranked by <strong>price per active feed</strong>.</p>
+        <p class="tagline">Top posts <strong>about to pay out</strong> (12 hours or more before cashout), ranked by <strong>price per active feed</strong>.</p>
     </header>
 
     <section class="controls" aria-label="Report controls">
@@ -32,6 +32,10 @@
             <label class="custom-label" title="Number of posts to show">
                 posts
                 <input id="top-count" type="number" min="1" max="200" step="1" value="30" aria-label="Number of posts to show">
+            </label>
+            <label class="custom-label checkbox-label" title="Hide posts that received a vote from any of steemcurator01&ndash;09 or booming01&ndash;03.">
+                <input id="exclude-curated" type="checkbox" aria-label="Exclude posts voted by steemcurator01 to 09 or booming01 to 03">
+                exclude steemcurator / booming votes
             </label>
             <button id="run-btn" class="run-btn" type="button">Run report</button>
         </div>
@@ -77,14 +81,15 @@
         <details>
             <summary>How these numbers are computed</summary>
             <ul>
-                <li><strong>Posts about to pay out</strong> — the report looks one week back (posts cash out ~7 days after creation) and keeps only posts whose <code>cashout_time</code> falls between <strong>11 hours</strong> and <strong>11 + N hours</strong> from now, where N is the selected window.</li>
+                <li><strong>Posts about to pay out</strong> — the report looks one week back (posts cash out ~7 days after creation) and keeps only posts whose <code>cashout_time</code> falls between <strong>12 hours</strong> and <strong>12 + N hours</strong> from now, where N is the selected window.</li>
                 <li><strong>Payout (est.)</strong> — <code>total</code> is <code>pending_payout_value</code>, <code>curators</code> is the chain curation share of the total (<code>curator_payout_value</code> reads 0 until cashout), <code>beneficiaries</code> is the author's gross times the beneficiary weight share, and <code>author</code> is the author's net (gross minus beneficiaries). All in SBD (≈&nbsp;USD) at the current feed price.</li>
                 <li><strong>Active feeds</strong> — the unique count, filtered to reputation&nbsp;&gt;&nbsp;35 and active within the last 60 days, of the union of: the author's followers, the post's community subscribers, and the followers of every account that resteemed the post. The posting account itself is always counted as one feed (so the count is never zero). For a <em>reply</em> payout, this audience is taken from the thread's <em>top-level</em> post.</li>
                 <li><strong>Price per feed</strong> = estimated payout ÷ active feeds.</li>
-                <li><em>Known limits:</em> pending payouts are <em>estimates</em> that move with votes and price until cashout; a vote in the final 12 hours can shift a post's <code>cashout_time</code>; "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); community subscribers come from the SteemWorld SDS index (the full list) &mdash; if that service is unavailable the public node only exposes the newest ~250 and rows are marked&nbsp;*; and a very heavily-resteemed post may have a truncated resteemer list.</li>
+                <li><em>Known limits:</em> pending payouts are <em>estimates</em> that move with votes and price until cashout; in the final 12 hours before cashout the influence of an upvote or downvote declines <em>linearly</em> to about zero at payout time, and while a late vote can change a post's payout <em>value</em> it cannot change the payout <em>time</em> (<code>cashout_time</code> is fixed at creation&nbsp;+&nbsp;7&nbsp;days); "active" uses account vote/post/profile timestamps (a public-node shortcut, not a full history scan); community subscribers come from the SteemWorld SDS index (the full list) &mdash; if that service is unavailable the public node only exposes the newest ~250 and rows are marked&nbsp;*; and a very heavily-resteemed post may have a truncated resteemer list.</li>
             </ul>
         </details>
         <p class="disclaimer">Data straight from the Steem blockchain via <code>api.steemit.com</code>. Payouts are pending (estimated) until cashout; SBD values approximate USD. Not financial advice.</p>
+        <p class="license">Licensed under the <a href="https://github.com/remlaps/steem-ppaf-report/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>. <a href="https://github.com/remlaps/steem-ppaf-report" target="_blank" rel="noopener">View source on GitHub</a>.</p>
     </footer>
 
     <script src="steem.js"></script>

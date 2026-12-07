@@ -9,7 +9,7 @@ public-API behaviours that were verified against `https://api.steemit.com`.
  window (hours, N)
       |
       v
- payout window = [now + 11h, now + 11h + N]         (posts about to pay out)
+ payout window = [now + 12h, now + 12h + N]         (posts about to pay out)
       |
       v
  creation range = payout window - 7 days            (Steem cashout = created + 7d)
@@ -51,12 +51,14 @@ comes back denominated in SBD.
 
 ## Cashout timing
 
-- `STEEM_CASHOUT_WINDOW_SECONDS` = 7 days: a comment's `cashout_time` starts at
-  `created + 7 days`.
-- `STEEM_UPVOTE_LOCKOUT_SECONDS` = 12 hours: a vote in the final 12 hours can move
-  `cashout_time` forward, so the report scans the creation window and then filters on the
-  authoritative `cashout_time` returned by `get_content`. Posts that get extended past the
-  window are out of scope by design (see the README limitations).
+- `STEEM_CASHOUT_WINDOW_SECONDS` = 7 days: a comment's `cashout_time` is fixed at
+  `created + 7 days`. Votes do **not** move it, so a post cannot drift in or out of the
+  payout window once the block scan has run.
+- `STEEM_UPVOTE_LOCKOUT_SECONDS` = 12 hours (the "reverse auction" window): during the final
+  12 hours before cashout the influence of a vote — upvote **or** downvote — declines
+  **linearly** toward zero at `cashout_time`. A late vote can therefore change the
+  (estimated) payout *value* but never the payout *time*. The report still filters each
+  candidate on the authoritative `cashout_time` returned by `get_content`.
 
 ## Active feeds
 

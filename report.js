@@ -2,11 +2,11 @@
  * report.js — the Steem pre-payout report engine.
  *
  * Given a window of N hours, it reports the top posts that are ABOUT TO PAY OUT,
- * covering the span from PAYOUT_LEAD_HOURS (11) before payout to 11 + N hours
+ * covering the span from PAYOUT_LEAD_HOURS (12) before payout to 12 + N hours
  * before payout, and computes, per post, a "price per active feed".
  *
  * PIPELINE
- *   1. Payout window = [now + 11h, now + 11h + N]. Steem cashes a post out ~7 days
+ *   1. Payout window = [now + 12h, now + 12h + N]. Steem cashes a post out ~7 days
  *      after it was created, so the posts that will pay out in that window were
  *      created one week earlier.
  *   2. Scan every block in that creation range with get_ops_in_block(block, false)
@@ -14,6 +14,8 @@
  *   3. Pull get_content for each candidate and keep only the posts whose
  *      cashout_time actually falls inside the payout window (this also absorbs
  *      block-time drift), then rank them by pending (estimated) total payout.
+ *      Optionally (options.excludeCurated) drop any candidate that received a
+ *      vote from steemcurator01..09 or booming01..03 before ranking.
  *   4. For each of the top N posts, compute its "active feeds" (see
  *      computeActiveFeeds) and emit a row. Reply posts use their thread's
  *      top-level (root) post for the active-feeds audience, while their payout
@@ -41,7 +43,7 @@
 
     var BLOCK_TIME_SEC = 3;
     var CASHOUT_WEEK_MS = 7 * 86400000;  // Steem cashout window: created + 7 days
-    var PAYOUT_LEAD_HOURS = 11;          // report on posts this far ahead of payout
+    var PAYOUT_LEAD_HOURS = 12;          // report on posts this far ahead of payout
     var DEFAULT_TOPN = 30;              // default number of posts to report (app.js reads this)
     var SCAN_PAD_BLOCKS = 30;            // +/- block margin before the precise cashout filter
     var MS_PER_BLOCK = BLOCK_TIME_SEC * 1000; // 3s blocks expressed in ms
@@ -103,6 +105,24 @@
 
     function isCommunityCategory(cat) {
         return /^hive-\d+$/.test(cat || '');
+    }
+
+    // Accounts whose votes can be filtered out of the report: the Steem
+    // curators (steemcurator01..09) and the booming support accounts
+    // (booming01..03). Matched case-insensitively against an active_votes[].voter.
+    var CURATOR_VOTE_RE = /^(steemcurator0[1-9]|booming0[1-3])$/;
+
+    function isCuratorVote(voter) {
+        return CURATOR_VOTE_RE.test(String(voter == null ? '' : voter).toLowerCase());
+    }
+
+    // Does this content carry a vote from any of the filtered accounts?
+    function hasCuratorVote(content) {
+        var votes = (content && content.active_votes) || [];
+        for (var i = 0; i < votes.length; i++) {
+            if (votes[i] && isCuratorVote(votes[i].voter)) return true;
+        }
+        return false;
     }
 
     // Beneficiary weights are in 1/100 of a percent (10000 = 100%).
@@ -386,6 +406,7 @@
     async function run(options, ui) {
         var hours = options.hours;
         var topN = options.topN || DEFAULT_TOPN;
+        var excludeCurated = !!options.excludeCurated;
         var leadMs = PAYOUT_LEAD_HOURS * 3600000;
 
         // --- chain context ---
@@ -401,7 +422,7 @@
             conv.curationShare = (isFinite(pct) && pct > 0 && pct <= 10000) ? pct / 10000 : 0.5;
         } catch (e) { conv.curationShare = 0.5; }
 
-        // --- payout window: cashout between (now + 11h) and (now + 11h + window) ---
+        // --- payout window: cashout between (now + 12h) and (now + 12h + window) ---
         var payoutStartMs = conv.nowMs + leadMs;
         var payoutEndMs = payoutStartMs + hours * 3600000;
 
@@ -456,6 +477,8 @@
             if (isNaN(cashoutMs) || cashoutMs < payoutStartMs || cashoutMs > payoutEndMs) return;
             var payout = pendingPayout(content);
             if (!(payout.total > 0)) return;
+            // Optional: hide posts boosted by the curator/booming vote accounts.
+            if (excludeCurated && hasCuratorVote(content)) return;
             withContent.push({ content: content, payout: payout });
         });
 
@@ -524,6 +547,8 @@
             beneficiaryShare: beneficiaryShare,
             pendingPayout: pendingPayout,
             parseSubscriptions: parseSubscriptions,
+            isCuratorVote: isCuratorVote,
+            hasCuratorVote: hasCuratorVote,
             conv: conv
         }
     };

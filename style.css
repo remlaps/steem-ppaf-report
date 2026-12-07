@@ -81,6 +81,14 @@ body {
 #custom-hours:focus,
 #top-count:focus { outline: none; border-color: var(--accent); }
 .unit { color: var(--muted); }
+.checkbox-label { cursor: pointer; }
+.checkbox-label input[type="checkbox"] {
+    width: 1.05em;
+    height: 1.05em;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
 
 /* ---- Progress ---- */
 .progress-wrap { margin-top: 1rem; }
@@ -213,6 +221,9 @@ body { padding-bottom: 200px; }
 .site-footer li { margin-bottom: 0.5rem; }
 .site-footer code { color: var(--accent-2); }
 .disclaimer { margin-top: 0.8rem; text-align: center; opacity: 0.75; }
+.license { margin-top: 0.4rem; text-align: center; opacity: 0.8; }
+.license a { color: var(--accent); text-decoration: none; }
+.license a:hover { text-decoration: underline; }
 
 @media (max-width: 620px) {
     .run-btn { margin-left: 0; }

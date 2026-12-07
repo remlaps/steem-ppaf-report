@@ -248,6 +248,7 @@
         if (els.phase) els.phase.textContent = '';
         var topN = selectedTopN();
         if (els.headingCount) els.headingCount.textContent = topN;
+        var excludeCurated = !!(els.excludeCurated && els.excludeCurated.checked);
         setProgress(0, 'Starting…');
 
         var ui = {
@@ -275,7 +276,7 @@
             }
         };
 
-        window.SteemReport.run({ hours: hours, topN: topN }, ui).catch(function (e) { ui.onError(e); });
+        window.SteemReport.run({ hours: hours, topN: topN, excludeCurated: excludeCurated }, ui).catch(function (e) { ui.onError(e); });
     }
 
     function init() {
@@ -291,6 +292,7 @@
         els.heading = $('results-heading');
         els.headingCount = $('heading-count');
         els.topN = $('top-count');
+        els.excludeCurated = $('exclude-curated');
         els.activityDays = (window.SteemReport && window.SteemReport.ACTIVITY_DAYS) || 60;
 
         var defaultTopN = (window.SteemReport && window.SteemReport.DEFAULT_TOPN) || 30;
