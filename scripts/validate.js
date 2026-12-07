@@ -151,6 +151,9 @@ assert.strictEqual(global.SteemReport.DEFAULT_TOPN, 30, 'default top-N is 30');
     assert.strictEqual(S.defaultSortDir('activeFeeds'), -1);
     assert.strictEqual(S.defaultSortDir('rank'), 1);
     assert.strictEqual(S.defaultSortDir('post'), 1);
+    // Default (initial) sort: descending by total price per active feed.
+    assert.strictEqual(S.initialSort.key, 'pricePerFeedTotal', 'default sort column is price/feed (total)');
+    assert.strictEqual(S.initialSort.dir, -1, 'default sort direction is descending');
     console.log('ok  sortRows  (8 columns, empty values last, input not mutated)');
 
     // (1d) index.html wiring: every sortable header maps to a real sort key --

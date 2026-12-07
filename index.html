@@ -65,13 +65,13 @@
         <table id="results-table" class="results-table" style="display:none">
             <thead>
                 <tr>
-                    <th class="col-rank sortable" scope="col" data-sort="rank" aria-sort="ascending" tabindex="0" title="Sort by rank (estimated payout, highest first).">#<span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="col-rank sortable" scope="col" data-sort="rank" aria-sort="none" tabindex="0" title="Sort by rank (estimated payout, highest first).">#<span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="col-post sortable" scope="col" data-sort="post" aria-sort="none" tabindex="0" title="Sort by post title.">Post<span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="num sortable" scope="col" data-sort="payoutTotal" aria-sort="none" tabindex="0" title="Sort by estimated total payout. pending_payout_value: author gross + curators, in SBD ≈ USD.">Payout<br><span class="th-sub">total (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="num sortable" scope="col" data-sort="payoutAuthor" aria-sort="none" tabindex="0" title="Sort by estimated author payout: author gross minus beneficiary shares, SBD ≈ USD.">Payout<br><span class="th-sub">author (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="num sortable" scope="col" data-sort="payoutBeneficiaries" aria-sort="none" tabindex="0" title="Sort by estimated beneficiary payout, derived from the post's beneficiary weights.">Payout<br><span class="th-sub">beneficiaries (est.)</span><span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="num sortable" scope="col" data-sort="activeFeeds" aria-sort="none" tabindex="0" title="Sort by active feeds. Unique accounts (rep &gt; 35, active in last 60 days) among the post's author followers, community subscribers and followers of its resteemers, plus the posting account itself. Reply payouts use the thread's top-level post.">Active<br><span class="th-sub">feeds</span><span class="sort-ind" aria-hidden="true"></span></th>
-                    <th class="num sortable" scope="col" data-sort="pricePerFeedTotal" aria-sort="none" tabindex="0" title="Sort by total price per feed. Estimated total payout ÷ active feeds.">Price / feed<br><span class="th-sub">total</span><span class="sort-ind" aria-hidden="true"></span></th>
+                    <th class="num sortable" scope="col" data-sort="pricePerFeedTotal" aria-sort="descending" tabindex="0" title="Sort by total price per feed. Estimated total payout ÷ active feeds.">Price / feed<br><span class="th-sub">total</span><span class="sort-ind" aria-hidden="true"></span></th>
                     <th class="num sortable" scope="col" data-sort="pricePerFeedAuthor" aria-sort="none" tabindex="0" title="Sort by author price per feed. Estimated author payout ÷ active feeds.">Price / feed<br><span class="th-sub">author</span><span class="sort-ind" aria-hidden="true"></span></th>
                 </tr>
             </thead>

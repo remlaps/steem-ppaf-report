@@ -12,8 +12,10 @@
     var PRESETS = [1, 2, 4, 8, 12];
 
     var rows = [];          // every row the engine has produced, in arrival order
-    var sortKey = 'rank';   // active sort column (matches th[data-sort])
-    var sortDir = 1;        // 1 = ascending, -1 = descending
+    var DEFAULT_SORT_KEY = 'pricePerFeedTotal'; // default: highest payout-per-feed first
+    var DEFAULT_SORT_DIR = -1;                  // 1 = ascending, -1 = descending
+    var sortKey = DEFAULT_SORT_KEY;             // active sort column (matches th[data-sort])
+    var sortDir = DEFAULT_SORT_DIR;             // active sort direction
 
     function $(id) { return document.getElementById(id); }
 
@@ -356,7 +358,7 @@
     }
 
     // Exposed for the node-side checks in scripts/validate.js.
-    window.SteemApp = { _test: { sortRows: sortRows, sortValue: sortValue, defaultSortDir: defaultSortDir } };
+    window.SteemApp = { _test: { sortRows: sortRows, sortValue: sortValue, defaultSortDir: defaultSortDir, initialSort: { key: DEFAULT_SORT_KEY, dir: DEFAULT_SORT_DIR } } };
 
     document.addEventListener('DOMContentLoaded', init);
 })();

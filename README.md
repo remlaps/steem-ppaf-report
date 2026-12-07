@@ -22,7 +22,8 @@ or `booming01`–`booming03`, and an **include voter** box does the opposite —
 | **Price / feed (total)** | estimated total payout ÷ active feeds. |
 | **Price / feed (author)** | estimated author payout ÷ active feeds. |
 
-Every column is sortable: click a header (or focus it and press <kbd>Enter</kbd>) to sort,
+By default the table is sorted by **price per feed (total)**, highest first. Every column
+is sortable: click a header (or focus it and press <kbd>Enter</kbd>) to sort,
 click it again to reverse. Numeric columns start with the largest value first, and cells
 that have no value (`—`, e.g. price per feed when a post has no active feeds) always sort
 last. Rows stream in as they are computed and stay in the chosen order.
