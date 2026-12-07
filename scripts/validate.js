@@ -116,11 +116,21 @@ assert.strictEqual(global.SteemReport.DEFAULT_TOPN, 30, 'default top-N is 30');
     assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }, { voter: 'steemcurator05' }] }, exCur, 'bob'), false, 'combined: curator beats include');
     assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }, { voter: 'carol' }] }, exCur, 'bob'), true, 'combined: include satisfied, no curator -> keep');
     assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'carol' }] }, exCur, 'bob'), false, 'combined: include not satisfied -> drop');
+    // Exclude a specific voter (extra exclusion matcher, same single scan).
+    assert.strictEqual(T.makeVoterMatcher('Spam')('spam'), true, 'exact voter matcher (case-insensitive)');
+    assert.strictEqual(T.makeVoterMatcher('')('alice'), false, 'empty voter matcher never matches');
+    var exSpam = [T.makeVoterMatcher('spam')];
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'spam' }, { voter: 'carol' }] }, exSpam, ''), false, 'exclude voter: voted by spam -> drop');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'carol' }] }, exSpam, ''), true, 'exclude voter: not voted by spam -> keep');
+    // Include one voter while excluding another (and the curator filter) in one scan.
+    var exCurSpam = [T.isCuratorVote, T.makeVoterMatcher('spam')];
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }, { voter: 'spam' }] }, exCurSpam, 'bob'), false, 'include bob + exclude spam (spam voted) -> drop');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }, { voter: 'carol' }] }, exCurSpam, 'bob'), true, 'include bob + exclude spam (spam absent) -> keep');
     // Defensive: missing active_votes / null matchers.
     assert.strictEqual(T.keepByVotes({}, [], 'bob'), false, 'missing active_votes + include -> drop');
     assert.strictEqual(T.keepByVotes({}, [], ''), true, 'missing active_votes + no filters -> keep');
     assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }] }, null, ''), true, 'null excludeMatchers tolerated');
-    console.log('ok  keepByVotes  (single scan; curator exclude + specific-voter include)');
+    console.log('ok  keepByVotes  (single scan; curator + exclude voter, plus include voter)');
     // (1c) Result-table sorting (pure logic from app.js) --------------------
     const sample = [
         { rank: 1, title: 'Beta', payoutTotal: 10, payoutAuthor: 5, payoutBeneficiaries: 0, activeFeeds: 100, pricePerFeedTotal: 0.1, pricePerFeedAuthor: 0.05 },

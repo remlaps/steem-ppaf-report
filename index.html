@@ -41,6 +41,10 @@
                 include voter
                 <input id="include-voter" type="text" placeholder="account" maxlength="16" aria-label="Only show posts voted by this specific account">
             </label>
+            <label class="custom-label" title="Hide posts that received a vote from this account (case-insensitive). Leave blank to exclude none.">
+                exclude voter
+                <input id="exclude-voter" type="text" placeholder="account" maxlength="16" aria-label="Hide posts voted by this specific account">
+            </label>
             <button id="run-btn" class="run-btn" type="button">Run report</button>
         </div>
 

@@ -14,10 +14,10 @@
  *   3. Pull get_content for each candidate and keep only the posts whose
  *      cashout_time actually falls inside the payout window (this also absorbs
  *      block-time drift), then rank them by pending (estimated) total payout.
- *      Optionally (options.excludeCurated) drop any candidate that received a
- *      vote from steemcurator01..09 or booming01..03, and (options.includeVoter)
- *      keep only candidates that received a vote from a specific account,
- *      before ranking.
+ *      Optionally (options.excludeCurated / options.excludeVoter) drop any
+ *      candidate that received a vote from steemcurator01..09, booming01..03,
+ *      or a specific account, and (options.includeVoter) keep only candidates
+ *      that received a vote from a specific account, before ranking.
  *   4. For each of the top N posts, compute its "active feeds" (see
  *      computeActiveFeeds) and emit a row. Reply posts use their thread's
  *      top-level (root) post for the active-feeds audience, while their payout
@@ -121,6 +121,15 @@
     // Normalise an account name for case-insensitive comparison.
     function normVoter(name) {
         return String(name == null ? '' : name).trim().toLowerCase();
+    }
+
+    // Exact-account matcher used by the optional "exclude voter" field.
+    // Returns a (voter) => bool predicate; an empty/blank name never matches.
+    function makeVoterMatcher(name) {
+        var n = normVoter(name);
+        return function (voter) {
+            return n !== '' && normVoter(voter) === n;
+        };
     }
 
     // Single pass over content.active_votes that applies BOTH optional vote filters:
@@ -434,6 +443,7 @@
         var topN = options.topN || DEFAULT_TOPN;
         var excludeMatchers = [];
         if (options.excludeCurated) excludeMatchers.push(isCuratorVote);
+        if (options.excludeVoter) excludeMatchers.push(makeVoterMatcher(options.excludeVoter));
         var includeVoter = normVoter(options.includeVoter);
         var hasVoteFilters = excludeMatchers.length > 0 || includeVoter !== '';
         var leadMs = PAYOUT_LEAD_HOURS * 3600000;
@@ -579,6 +589,7 @@
             isCuratorVote: isCuratorVote,
             hasCuratorVote: hasCuratorVote,
             normVoter: normVoter,
+            makeVoterMatcher: makeVoterMatcher,
             keepByVotes: keepByVotes,
             conv: conv
         }
