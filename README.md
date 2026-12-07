@@ -132,10 +132,24 @@ npx serve .
 ## Deployment
 
 `.github/workflows/deploy-pages.yml` publishes the site to the `gh-pages` branch on push
-(production from `master`, previews from other branches). Set the repo's **Settings →
+(production from `master`; `develop` and `feature/*` branches auto-publish previews, and
+any branch can be deployed via a manual *Run workflow*). Set the repo's **Settings →
 Pages** source to the `gh-pages` branch, root folder.
 
 Data is read directly from `https://api.steemit.com` in the browser.
+
+## Release workflow
+
+- **`master`** — production; the GitHub default. Only tested, releasable code lands here,
+  and each merge is a release tagged `vX.Y.Z`.
+- **`develop`** — integration branch for the next release; feature branches land here and
+  are tested on the `develop` preview.
+- **`feature/<name>`** — one branch per change, cut from `develop` and merged back via
+  pull request.
+
+To ship a release: merge `feature/*` → `develop` (test the preview), bump `VERSION` and add
+a `CHANGELOG.md` section, then merge `develop` → `master`. The `master` push deploys
+production; tag `vX.Y.Z` from `master` afterwards.
 
 ## License
 
