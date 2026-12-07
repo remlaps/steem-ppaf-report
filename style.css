@@ -68,7 +68,8 @@ body {
 
 .custom-label { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.9rem; }
 #custom-hours,
-#top-count {
+#top-count,
+#include-voter {
     font: inherit;
     color: var(--text);
     background: var(--panel);
@@ -78,8 +79,10 @@ body {
 }
 #custom-hours { width: 84px; }
 #top-count { width: 70px; }
+#include-voter { width: 120px; }
 #custom-hours:focus,
-#top-count:focus { outline: none; border-color: var(--accent); }
+#top-count:focus,
+#include-voter:focus { outline: none; border-color: var(--accent); }
 .unit { color: var(--muted); }
 .checkbox-label { cursor: pointer; }
 .checkbox-label input[type="checkbox"] {

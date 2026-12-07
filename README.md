@@ -8,9 +8,10 @@ scans the Steem blockchain for the posts whose cashout falls in that window and 
 biggest ones. The window is measured **before payout**: it stretches from **12 hours before
 payout to 12 + N hours before payout**, so you see the payouts that are coming up rather
 than the ones that already happened. A **posts** box beside the custom window sets how
-many rows to show (default 30). An optional **exclude steemcurator / booming votes**
-checkbox hides any post that received a vote from `steemcurator01`–`steemcurator09` or
-`booming01`–`booming03`.
+many rows to show (default 30). Two optional vote filters sit beside it: an **exclude
+steemcurator / booming votes** checkbox hides any post voted by `steemcurator01`–`steemcurator09`
+or `booming01`–`booming03`, and an **include voter** box does the opposite — it shows
+*only* posts voted by the specific account you type (case-insensitive; blank shows all).
 
 | Column | Meaning |
 |--------|---------|

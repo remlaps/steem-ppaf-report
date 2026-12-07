@@ -37,6 +37,10 @@
                 <input id="exclude-curated" type="checkbox" aria-label="Exclude posts voted by steemcurator01 to 09 or booming01 to 03">
                 exclude steemcurator / booming votes
             </label>
+            <label class="custom-label" title="Only show posts that received a vote from this account (case-insensitive). Leave blank to show all posts.">
+                include voter
+                <input id="include-voter" type="text" placeholder="account" maxlength="16" aria-label="Only show posts voted by this specific account">
+            </label>
             <button id="run-btn" class="run-btn" type="button">Run report</button>
         </div>
 

@@ -15,7 +15,9 @@
  *      cashout_time actually falls inside the payout window (this also absorbs
  *      block-time drift), then rank them by pending (estimated) total payout.
  *      Optionally (options.excludeCurated) drop any candidate that received a
- *      vote from steemcurator01..09 or booming01..03 before ranking.
+ *      vote from steemcurator01..09 or booming01..03, and (options.includeVoter)
+ *      keep only candidates that received a vote from a specific account,
+ *      before ranking.
  *   4. For each of the top N posts, compute its "active feeds" (see
  *      computeActiveFeeds) and emit a row. Reply posts use their thread's
  *      top-level (root) post for the active-feeds audience, while their payout
@@ -107,22 +109,46 @@
         return /^hive-\d+$/.test(cat || '');
     }
 
-    // Accounts whose votes can be filtered out of the report: the Steem
-    // curators (steemcurator01..09) and the booming support accounts
-    // (booming01..03). Matched case-insensitively against an active_votes[].voter.
+    // Accounts whose votes can be auto-excluded: the Steem curators
+    // (steemcurator01..09) and the booming support accounts (booming01..03).
+    // Matched case-insensitively against an active_votes[].voter.
     var CURATOR_VOTE_RE = /^(steemcurator0[1-9]|booming0[1-3])$/;
 
     function isCuratorVote(voter) {
         return CURATOR_VOTE_RE.test(String(voter == null ? '' : voter).toLowerCase());
     }
 
-    // Does this content carry a vote from any of the filtered accounts?
-    function hasCuratorVote(content) {
+    // Normalise an account name for case-insensitive comparison.
+    function normVoter(name) {
+        return String(name == null ? '' : name).trim().toLowerCase();
+    }
+
+    // Single pass over content.active_votes that applies BOTH optional vote filters:
+    //   - excludeMatchers: predicates where a match DROPS the post (curator/booming);
+    //   - includeVoter: a normalised account name; when set, the post is KEPT only if
+    //     that account appears among its votes ('' = no requirement).
+    // Returns true to keep the post, false to drop it. A post's votes are scanned
+    // once, however many filters are active.
+    function keepByVotes(content, excludeMatchers, includeVoter) {
+        excludeMatchers = excludeMatchers || [];
+        var inc = normVoter(includeVoter);
+        var requireInclude = inc !== '';
+        var foundInclude = !requireInclude;
         var votes = (content && content.active_votes) || [];
         for (var i = 0; i < votes.length; i++) {
-            if (votes[i] && isCuratorVote(votes[i].voter)) return true;
+            var voter = votes[i] && votes[i].voter;
+            // Exclusion (curator/booming): drop immediately on a match.
+            for (var j = 0; j < excludeMatchers.length; j++) {
+                if (excludeMatchers[j](voter)) return false;
+            }
+            if (requireInclude && !foundInclude && normVoter(voter) === inc) foundInclude = true;
         }
-        return false;
+        return foundInclude;
+    }
+
+    // Kept for the existing checks: does the content carry a curator/booming vote?
+    function hasCuratorVote(content) {
+        return !keepByVotes(content, [isCuratorVote], '');
     }
 
     // Beneficiary weights are in 1/100 of a percent (10000 = 100%).
@@ -406,7 +432,10 @@
     async function run(options, ui) {
         var hours = options.hours;
         var topN = options.topN || DEFAULT_TOPN;
-        var excludeCurated = !!options.excludeCurated;
+        var excludeMatchers = [];
+        if (options.excludeCurated) excludeMatchers.push(isCuratorVote);
+        var includeVoter = normVoter(options.includeVoter);
+        var hasVoteFilters = excludeMatchers.length > 0 || includeVoter !== '';
         var leadMs = PAYOUT_LEAD_HOURS * 3600000;
 
         // --- chain context ---
@@ -477,8 +506,8 @@
             if (isNaN(cashoutMs) || cashoutMs < payoutStartMs || cashoutMs > payoutEndMs) return;
             var payout = pendingPayout(content);
             if (!(payout.total > 0)) return;
-            // Optional: hide posts boosted by the curator/booming vote accounts.
-            if (excludeCurated && hasCuratorVote(content)) return;
+            // Optional: apply the curator/booming (exclude) and specific-voter (include) filters.
+            if (hasVoteFilters && !keepByVotes(content, excludeMatchers, includeVoter)) return;
             withContent.push({ content: content, payout: payout });
         });
 
@@ -549,6 +578,8 @@
             parseSubscriptions: parseSubscriptions,
             isCuratorVote: isCuratorVote,
             hasCuratorVote: hasCuratorVote,
+            normVoter: normVoter,
+            keepByVotes: keepByVotes,
             conv: conv
         }
     };

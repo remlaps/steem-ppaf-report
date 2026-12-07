@@ -99,6 +99,28 @@ assert.strictEqual(global.SteemReport.DEFAULT_TOPN, 30, 'default top-N is 30');
     assert.strictEqual(T.hasCuratorVote({}), false, 'missing active_votes -> false');
     assert.strictEqual(T.hasCuratorVote(null), false, 'null content -> false');
     console.log('ok  isCuratorVote/hasCuratorVote  (steemcurator01-09 + booming01-03, not others)');
+
+    // (1e) Specific-voter INCLUDE filter + curator/booming EXCLUDE (one scan) --
+    var exCur = [T.isCuratorVote];
+    // No filters -> everything kept.
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }] }, [], ''), true, 'no filters -> keep');
+    // Include-only: keep a post only when the account voted (case-insensitive, trimmed).
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }, { voter: 'bob' }] }, [], 'Bob'), true, 'include: matches (case-insensitive)');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }] }, [], 'bob'), false, 'include: voter absent -> drop');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }] }, [], '  bob  '), true, 'include: trims the name');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bobby' }] }, [], 'bob'), false, 'include: no partial match');
+    // Exclude-only: drop posts with a curator/booming vote.
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }, { voter: 'steemcurator03' }] }, exCur, ''), false, 'exclude: curator vote -> drop');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }] }, exCur, ''), true, 'exclude: no curator -> keep');
+    // Combined: keep only if the required voter voted AND there is no curator/booming vote.
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }, { voter: 'steemcurator05' }] }, exCur, 'bob'), false, 'combined: curator beats include');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'bob' }, { voter: 'carol' }] }, exCur, 'bob'), true, 'combined: include satisfied, no curator -> keep');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'carol' }] }, exCur, 'bob'), false, 'combined: include not satisfied -> drop');
+    // Defensive: missing active_votes / null matchers.
+    assert.strictEqual(T.keepByVotes({}, [], 'bob'), false, 'missing active_votes + include -> drop');
+    assert.strictEqual(T.keepByVotes({}, [], ''), true, 'missing active_votes + no filters -> keep');
+    assert.strictEqual(T.keepByVotes({ active_votes: [{ voter: 'alice' }] }, null, ''), true, 'null excludeMatchers tolerated');
+    console.log('ok  keepByVotes  (single scan; curator exclude + specific-voter include)');
     // (1c) Result-table sorting (pure logic from app.js) --------------------
     const sample = [
         { rank: 1, title: 'Beta', payoutTotal: 10, payoutAuthor: 5, payoutBeneficiaries: 0, activeFeeds: 100, pricePerFeedTotal: 0.1, pricePerFeedAuthor: 0.05 },
