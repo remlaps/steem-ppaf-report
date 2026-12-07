@@ -1,7 +1,7 @@
 # Deploy the steem-ppaf-report static site to GitHub Pages.
 #
-#   master          -> https://remlaps.github.io/steem-ppaf-report/          (production)
-#   <other branch>  -> https://remlaps.github.io/steem-ppaf-report/<branch>/  (preview)
+#   master          -> https://remlaps.github.io/steem-ppaf-report/            (production)
+#   develop/feature -> https://remlaps.github.io/steem-ppaf-report/<branch>/    (preview)
 #
 # One-time setup (repo -> Settings -> Pages):
 #   Source = "Deploy from a branch", Branch = "gh-pages", Folder = "/ (root)"
@@ -13,6 +13,8 @@ on:
   push:
     branches:
       - master
+      - develop
+      - 'feature/**'
   workflow_dispatch:
 
 permissions:
