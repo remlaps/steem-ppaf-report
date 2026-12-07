@@ -230,6 +230,9 @@ body { padding-bottom: 200px; }
 .license { margin-top: 0.4rem; text-align: center; opacity: 0.8; }
 .license a { color: var(--accent); text-decoration: none; }
 .license a:hover { text-decoration: underline; }
+.version { margin-top: 0.15rem; text-align: center; color: var(--muted); font-size: 0.78rem; opacity: 0.8; }
+.version a { color: var(--accent); text-decoration: none; }
+.version a:hover { text-decoration: underline; }
 
 @media (max-width: 620px) {
     .run-btn { margin-left: 0; }

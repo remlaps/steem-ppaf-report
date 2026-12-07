@@ -86,6 +86,8 @@ author        = author gross − beneficiaries
 | `docs/ARCHITECTURE.md` | Deeper notes on the metric and API choices |
 | `scripts/validate.js` | Node check of the pure helpers + sorting + a live pre-payout scan smoke test (`node scripts/validate.js`) |
 | `scripts/e2e.js` | Node end-to-end smoke run of the engine on a live window (`HOURS=1 TOPN=1 node scripts/e2e.js`) |
+| `LICENSE` | MIT license. |
+| `CHANGELOG.md` | Version history ([Keep a Changelog](https://keepachangelog.com/) / [SemVer](https://semver.org/)); current version is in `VERSION`. |
 
 ## Ad widget (VAAS)
 
